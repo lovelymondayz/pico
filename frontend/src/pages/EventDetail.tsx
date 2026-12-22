@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
+import { useToastStore } from '../stores/toast'
 import { getEventByID, listPhotos, closeEvent, downloadPhotos } from '../services/api'
 
 export default function EventDetail() {
@@ -38,7 +39,7 @@ export default function EventDetail() {
       await closeEvent(event.id)
       window.location.href = '/dashboard'
     } catch (err: any) {
-      alert(err.message || 'Failed to close event')
+      useToastStore.getState().addToast(err.message || 'Failed to close event', 'error')
     }
   }
 
@@ -59,7 +60,7 @@ export default function EventDetail() {
         })
       }
     } catch (err: any) {
-      alert(err.message || 'Failed to download photos')
+      useToastStore.getState().addToast(err.message || 'Failed to download photos', 'error')
     }
   }
 
