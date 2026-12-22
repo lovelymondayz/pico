@@ -30,7 +30,7 @@ export default function Register() {
     <div className="min-h-screen flex items-center justify-center bg-bg px-4">
       <div className="max-w-md w-full">
         <div className="text-center mb-8">
-          <Link to="/" className="text-3xl font-bold text-primary">Pico</Link>
+          <Link to="/" className="text-3xl font-semibold text-primary">Pico</Link>
           <p className="mt-2 text-text-muted">Create your account</p>
         </div>
         <div className="bg-surface rounded-xl shadow-sm border border-border p-8">
@@ -88,7 +88,7 @@ export default function Register() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 bg-primary text-white rounded-lg font-medium hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="w-full py-2.5 bg-primary text-text rounded-full font-medium hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {loading ? 'Creating account...' : 'Create account'}
             </button>

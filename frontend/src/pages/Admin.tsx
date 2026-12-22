@@ -109,7 +109,7 @@ export default function Admin() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold text-text">Super Admin Panel</h1>
+        <h1 className="text-2xl font-semibold text-text">Super Admin Panel</h1>
         <p className="text-text-muted">Manage all businesses, users and subscription plans</p>
       </div>
 
@@ -117,23 +117,23 @@ export default function Admin() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="bg-surface rounded-xl border border-border p-6">
           <p className="text-sm font-medium text-text-muted">Total Businesses</p>
-          <p className="mt-2 text-3xl font-bold text-text">{stats?.total_businesses ?? 0}</p>
+          <p className="mt-2 text-3xl font-semibold text-text">{stats?.total_businesses ?? 0}</p>
         </div>
         <div className="bg-surface rounded-xl border border-border p-6">
           <p className="text-sm font-medium text-text-muted">Total Events</p>
-          <p className="mt-2 text-3xl font-bold text-text">{stats?.total_events ?? 0}</p>
+          <p className="mt-2 text-3xl font-semibold text-text">{stats?.total_events ?? 0}</p>
         </div>
         <div className="bg-surface rounded-xl border border-border p-6">
           <p className="text-sm font-medium text-text-muted">Total Photos</p>
-          <p className="mt-2 text-3xl font-bold text-text">{stats?.total_photos ?? 0}</p>
+          <p className="mt-2 text-3xl font-semibold text-text">{stats?.total_photos ?? 0}</p>
         </div>
         <div className="bg-surface rounded-xl border border-border p-6">
           <p className="text-sm font-medium text-text-muted">Storage</p>
-          <p className="mt-2 text-3xl font-bold text-text">{(stats?.total_storage_mb ?? 0).toFixed(1)} <span className="text-lg font-normal text-text-muted">MB</span></p>
+          <p className="mt-2 text-3xl font-semibold text-text">{(stats?.total_storage_mb ?? 0).toFixed(1)} <span className="text-lg font-normal text-text-muted">MB</span></p>
         </div>
         <div className="bg-surface rounded-xl border border-border p-6">
           <p className="text-sm font-medium text-text-muted">Active Plans</p>
-          <p className="mt-2 text-3xl font-bold text-primary">{stats?.active_plans ?? 0}</p>
+          <p className="mt-2 text-3xl font-semibold text-primary">{stats?.active_plans ?? 0}</p>
         </div>
       </div>
 
@@ -186,7 +186,7 @@ export default function Admin() {
                       <p className="font-medium text-text">{e.event_name}</p>
                       <p className="text-sm text-text-muted">{e.business_name}</p>
                     </div>
-                    <span className="text-2xl font-bold text-primary">{e.photo_count}</span>
+                    <span className="text-2xl font-semibold text-primary">{e.photo_count}</span>
                   </div>
                 ))}
               </div>
@@ -242,7 +242,7 @@ export default function Admin() {
             {plans.map((plan) => (
               <div key={plan.id} className="bg-surface rounded-xl border border-border p-6">
                 <h3 className="font-semibold text-text">{plan.name}</h3>
-                <p className="mt-1 text-2xl font-bold text-primary">${plan.price}<span className="text-sm font-normal text-text-muted">/mo</span></p>
+                <p className="mt-1 text-2xl font-semibold text-primary">${plan.price}<span className="text-sm font-normal text-text-muted">/mo</span></p>
                 <ul className="mt-4 space-y-2 text-sm text-text-muted">
                   <li>• {plan.max_photos.toLocaleString()} photos</li>
                   <li>• {plan.max_events} events</li>
@@ -283,7 +283,7 @@ function UserRow({ user, onUpdate, onDelete }: { user: User; onUpdate: (id: stri
             <option value="admin">Admin</option>
           </select>
           <div className="flex gap-2">
-            <button onClick={handleSave} className="px-3 py-1.5 text-sm bg-primary text-white rounded-lg hover:bg-primary-hover">Save</button>
+            <button onClick={handleSave} className="px-3 py-1.5 text-sm bg-primary text-text rounded-lg hover:bg-primary-hover">Save</button>
             <button onClick={() => setEditing(false)} className="px-3 py-1.5 text-sm bg-surface border border-border rounded-lg hover:bg-surface-alt">Cancel</button>
           </div>
         </div>

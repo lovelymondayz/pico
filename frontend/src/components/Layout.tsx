@@ -13,7 +13,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16">
             <div className="flex items-center">
-              <Link to="/" className="text-xl font-bold text-primary">Pico</Link>
+              <Link to="/" className="text-xl font-semibold text-primary">Pico</Link>
               {isAuthenticated && (
                 <div className="hidden sm:flex sm:ml-8 space-x-4">
                   <Link
@@ -62,7 +62,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               ) : (
                 <Link
                   to="/login"
-                  className="px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary-hover transition-colors"
+                  className="px-4 py-2 bg-primary text-text rounded-lg text-sm font-medium hover:bg-primary-hover transition-colors"
                 >
                   Login
                 </Link>

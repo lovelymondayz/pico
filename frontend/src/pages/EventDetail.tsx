@@ -74,7 +74,7 @@ export default function EventDetail() {
     <div className="space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-text">{event.name}</h1>
+          <h1 className="text-2xl font-semibold text-text">{event.name}</h1>
           <p className="text-text-muted">{event.description || 'No description'}</p>
           <p className="text-sm text-text-subtle mt-1">
             {new Date(event.start_date).toLocaleDateString()} — {new Date(event.end_date).toLocaleDateString()}
@@ -90,38 +90,38 @@ export default function EventDetail() {
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
         <div className="bg-surface rounded-xl border border-border p-6">
           <p className="text-sm font-medium text-text-muted">Photos</p>
-          <p className="mt-2 text-3xl font-bold text-text">{photos.length} / {event.total_photo_limit}</p>
+          <p className="mt-2 text-3xl font-semibold text-text">{photos.length} / {event.total_photo_limit}</p>
         </div>
         <div className="bg-surface rounded-xl border border-border p-6">
           <p className="text-sm font-medium text-text-muted">Guest Limit</p>
-          <p className="mt-2 text-3xl font-bold text-primary">{event.guest_photo_limit}</p>
+          <p className="mt-2 text-3xl font-semibold text-primary">{event.guest_photo_limit}</p>
         </div>
         <div className="bg-surface rounded-xl border border-border p-6">
           <p className="text-sm font-medium text-text-muted">Downloads</p>
-          <p className="mt-2 text-3xl font-bold text-text">{event.allow_downloads ? 'Enabled' : 'Disabled'}</p>
+          <p className="mt-2 text-3xl font-semibold text-text">{event.allow_downloads ? 'Enabled' : 'Disabled'}</p>
         </div>
         <div className="bg-surface rounded-xl border border-border p-6">
           <p className="text-sm font-medium text-text-muted">Status</p>
-          <p className={`mt-2 text-3xl font-bold ${event.status === 'active' ? 'text-success' : 'text-text-subtle'}`}>{event.status}</p>
+          <p className={`mt-2 text-3xl font-semibold ${event.status === 'active' ? 'text-success' : 'text-text-subtle'}`}>{event.status}</p>
         </div>
       </div>
 
       <div className="bg-surface rounded-xl border border-border p-6">
         <h2 className="text-lg font-semibold text-text mb-4">Event Actions</h2>
         <div className="flex flex-wrap gap-3">
-          <button onClick={handleQR} className="px-6 py-3 bg-primary text-white rounded-lg font-medium hover:bg-primary-hover transition-colors">
-            📱 Show QR Code
+          <button onClick={handleQR} className="px-6 py-3 bg-primary text-text rounded-full font-medium hover:bg-primary-hover transition-colors">
+            Show QR Code
           </button>
-          <a href={`/e/${event.slug}`} target="_blank" className="px-6 py-3 bg-surface border border-border text-text rounded-lg font-medium hover:bg-surface-alt transition-colors">
-            🔗 Open Guest Page
+          <a href={`/e/${event.slug}`} target="_blank" className="px-6 py-3 bg-surface border border-border text-text rounded-full font-medium hover:bg-surface-alt transition-colors">
+            Open Guest Page
           </a>
           {event.allow_downloads && (
-            <button onClick={handleDownload} className="px-6 py-3 bg-success text-white rounded-lg font-medium hover:bg-success transition-colors">
-              📥 Download All ({photos.length})
+            <button onClick={handleDownload} className="px-6 py-3 bg-success text-text rounded-full font-medium hover:bg-success transition-colors">
+              Download All ({photos.length})
             </button>
           )}
-          <button onClick={handleClose} className="px-6 py-3 bg-danger text-white rounded-lg font-medium hover:bg-danger transition-colors">
-            🚪 Close Event
+          <button onClick={handleClose} className="px-6 py-3 bg-danger-subtle border border-danger text-text rounded-full font-medium hover:bg-danger transition-colors">
+            Close Event
           </button>
         </div>
 

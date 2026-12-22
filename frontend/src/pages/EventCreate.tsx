@@ -41,7 +41,7 @@ export default function EventCreate() {
   return (
     <div className="max-w-2xl mx-auto">
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-text">Create Event</h1>
+        <h1 className="text-2xl font-semibold text-text">Create Event</h1>
         <p className="text-text-muted mt-1">Set up a new photo-sharing event</p>
       </div>
       <div className="bg-surface rounded-xl border border-border p-8">
@@ -132,14 +132,14 @@ export default function EventCreate() {
             <button
               type="submit"
               disabled={loading}
-              className="px-6 py-2.5 bg-primary text-white rounded-lg font-medium hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="px-6 py-2.5 bg-primary text-text rounded-full font-medium hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {loading ? 'Creating...' : 'Create Event'}
             </button>
             <button
               type="button"
               onClick={() => navigate('/events')}
-              className="px-6 py-2.5 bg-surface border border-border text-text rounded-lg font-medium hover:bg-surface-alt transition-colors"
+              className="px-6 py-2.5 bg-surface border border-border text-text rounded-full font-medium hover:bg-surface-alt transition-colors"
             >
               Cancel
             </button>

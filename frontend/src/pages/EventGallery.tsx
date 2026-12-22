@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { getEvent, registerGuest, listPhotos, uploadPhoto, searchPhotos, listMyPhotos } from '../services/api'
 import { useToastStore } from '../stores/toast'
+import { X } from 'lucide-react'
 
 interface Photo {
   id: string
@@ -152,10 +153,9 @@ export default function EventGallery() {
 
   return (
     <div className="min-h-screen bg-bg">
-      <div className="relative h-48 bg-gradient-to-r from-primary to-primary-active">
-        <div className="absolute inset-0 bg-black/30" />
+      <div className="relative h-48 bg-primary">
         <div className="absolute inset-0 flex items-center justify-center">
-          <h1 className="text-3xl font-bold text-white text-center px-4">{event.name}</h1>
+          <h1 className="text-3xl font-semibold text-text text-center px-4">{event.name}</h1>
         </div>
       </div>
 
@@ -165,7 +165,7 @@ export default function EventGallery() {
             <h2 className="text-lg font-semibold text-text mb-4">Join this event</h2>
             <form onSubmit={handleRegister} className="flex gap-3">
               <input type="text" value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Your name" required className="flex-1 px-4 py-2 border border-border rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none" />
-              <button type="submit" className="px-4 py-2 bg-primary text-white rounded-lg font-medium hover:bg-primary-hover transition-colors">Join</button>
+              <button type="submit" className="px-4 py-2 bg-primary text-text rounded-full font-medium hover:bg-primary-hover transition-colors">Join</button>
             </form>
             <div className="mt-4">
               <p className="text-xs text-text-muted mb-2">Share this link with other guests:</p>
@@ -188,7 +188,7 @@ export default function EventGallery() {
               }`}>
                 {hasReachedLimit ? (
                   <div>
-                    <p className="text-warning font-semibold">📸 You've uploaded all your photos!</p>
+                    <p className="text-warning font-semibold">You've uploaded all your photos!</p>
                     <p className="text-sm text-text-muted mt-1">
                       {guestInfo.photoCount} of {guestInfo.photoLimit} photos uploaded
                     </p>
@@ -196,7 +196,7 @@ export default function EventGallery() {
                 ) : (
                   <div>
                     <p className="text-text font-semibold">
-                      📸 {remainingPhotos} photo{remainingPhotos !== 1 ? 's' : ''} remaining
+                      {remainingPhotos} photo{remainingPhotos !== 1 ? 's' : ''} remaining
                     </p>
                     <p className="text-sm text-text-muted mt-1">
                       {guestInfo.photoCount} of {guestInfo.photoLimit} photos uploaded
@@ -226,17 +226,17 @@ export default function EventGallery() {
               <div className="flex gap-3 flex-wrap justify-center">
                 <label 
                   htmlFor="photo-upload" 
-                  className={`px-6 py-3 rounded-lg font-medium transition-colors ${
+                  className={`px-6 py-3 rounded-full font-medium transition-colors ${
                     hasReachedLimit 
                       ? 'bg-surface-alt text-text-muted cursor-not-allowed' 
-                      : 'bg-primary text-white hover:bg-primary-hover cursor-pointer'
+                      : 'bg-primary text-text hover:bg-primary-hover cursor-pointer'
                   }`}
                 >
                   {uploading ? 'Uploading...' : hasReachedLimit ? 'Limit Reached' : '+ Upload Photo'}
                 </label>
                 <button 
                   onClick={() => setShowMyPhotos(!showMyPhotos)} 
-                  className={`px-6 py-3 rounded-lg font-medium transition-colors ${
+                  className={`px-6 py-3 rounded-full font-medium transition-colors ${
                     showMyPhotos 
                       ? 'bg-primary-subtle text-primary border border-primary' 
                       : 'bg-surface border border-border text-text hover:bg-surface-alt'
@@ -269,7 +269,7 @@ export default function EventGallery() {
       {lightbox && (
         <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4" onClick={() => setLightbox(null)}>
           <img src={lightbox.url} alt={lightbox.original_filename} className="max-w-full max-h-full object-contain" />
-          <button onClick={() => setLightbox(null)} className="absolute top-4 right-4 text-white text-2xl hover:text-neutral-300">✕</button>
+          <button onClick={() => setLightbox(null)} className="absolute top-4 right-4 text-white hover:text-border-strong"><X size={28} strokeWidth={1.5} aria-label="Close" /></button>
         </div>
       )}
     </div>

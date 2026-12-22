@@ -68,10 +68,10 @@ export default function Dashboard() {
     <div className="space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-text">Dashboard</h1>
+          <h1 className="text-2xl font-semibold text-text">Dashboard</h1>
           <p className="text-text-muted">Welcome back, {user?.name}</p>
         </div>
-        <Link to="/events/new" className="px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary-hover transition-colors">
+        <Link to="/events/new" className="px-4 py-2 bg-primary text-text rounded-lg text-sm font-medium hover:bg-primary-hover transition-colors">
           + New Event
         </Link>
       </div>
@@ -79,19 +79,19 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-surface rounded-xl border border-border p-6">
           <p className="text-sm font-medium text-text-muted">Total Events</p>
-          <p className="mt-2 text-3xl font-bold text-text">{stats?.total_events ?? events.length}</p>
+          <p className="mt-2 text-3xl font-semibold text-text">{stats?.total_events ?? events.length}</p>
         </div>
         <div className="bg-surface rounded-xl border border-border p-6">
           <p className="text-sm font-medium text-text-muted">Active Events</p>
-          <p className="mt-2 text-3xl font-bold text-primary">{stats?.active_events ?? events.filter(e => e.status === 'active').length}</p>
+          <p className="mt-2 text-3xl font-semibold text-primary">{stats?.active_events ?? events.filter(e => e.status === 'active').length}</p>
         </div>
         <div className="bg-surface rounded-xl border border-border p-6">
           <p className="text-sm font-medium text-text-muted">Total Photos</p>
-          <p className="mt-2 text-3xl font-bold text-text">{stats?.total_photos ?? 0}</p>
+          <p className="mt-2 text-3xl font-semibold text-text">{stats?.total_photos ?? 0}</p>
         </div>
         <div className="bg-surface rounded-xl border border-border p-6">
           <p className="text-sm font-medium text-text-muted">Remaining Quota</p>
-          <p className="mt-2 text-3xl font-bold text-text">{stats?.remaining_photos ?? '—'}</p>
+          <p className="mt-2 text-3xl font-semibold text-text">{stats?.remaining_photos ?? '—'}</p>
         </div>
       </div>
 

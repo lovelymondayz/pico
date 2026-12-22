@@ -1,4 +1,5 @@
 import { useToastStore } from '../stores/toast'
+import { X } from 'lucide-react'
 
 export default function ToastContainer() {
   const { toasts, removeToast } = useToastStore()
@@ -12,18 +13,18 @@ export default function ToastContainer() {
           key={toast.id}
           className={`px-4 py-3 rounded-lg shadow-lg text-sm font-medium flex items-center justify-between gap-3 min-w-[280px] animate-in slide-in-from-right ${
             toast.type === 'success'
-              ? 'bg-success text-white'
+              ? 'bg-success-subtle border border-success text-text'
               : toast.type === 'error'
-              ? 'bg-danger text-white'
-              : 'bg-info text-white'
+              ? 'bg-danger-subtle border border-danger text-text'
+              : 'bg-info-subtle border border-info text-text'
           }`}
         >
           <span>{toast.message}</span>
           <button
             onClick={() => removeToast(toast.id)}
-            className="text-white/80 hover:text-white"
+            className="text-text-muted hover:text-text"
           >
-            ✕
+            <X size={16} strokeWidth={1.5} aria-label="Dismiss" />
           </button>
         </div>
       ))}
