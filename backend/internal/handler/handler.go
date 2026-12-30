@@ -104,7 +104,7 @@ func (h *Handler) GetEvent(c *gin.Context) {
 	slug := c.Param("slug")
 	event, err := h.services.Event.GetBySlug(c.Request.Context(), slug)
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "event not found", "details": err.Error()})
+		c.JSON(http.StatusNotFound, gin.H{"error": "event not found"})
 		return
 	}
 

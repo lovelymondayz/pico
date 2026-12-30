@@ -66,7 +66,14 @@ export default function EventDetail() {
 
   if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div></div>
 
-  if (error) return <div className="max-w-2xl mx-auto"><div className="p-4 bg-danger-subtle border border-danger rounded-lg text-danger">{error}</div></div>
+  if (error) return (
+    <div className="max-w-2xl mx-auto">
+      <div className="p-4 bg-danger-subtle border border-danger rounded-lg text-danger">
+        {/not found/i.test(error) ? "This event doesn't exist or was removed. Check the link, or pick an event from your dashboard." : error}
+      </div>
+      <Link to="/dashboard" className="inline-block mt-4 text-primary underline">Back to dashboard</Link>
+    </div>
+  )
 
   if (!event) return <div className="text-center py-20"><p className="text-text-muted">Event not found</p></div>
 

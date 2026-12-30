@@ -48,6 +48,7 @@ func Load() *Config {
 		RateLimitWindow:   time.Duration(getEnvInt("RATE_LIMIT_WINDOW_SECONDS", 60)) * time.Second,
 		CORSOrigins:      getEnv("CORS_ORIGINS", "https://pico.arjism.com,http://localhost:3005,http://localhost:5173"),
 		AppDomain:        getEnv("APP_DOMAIN", "pico.arjism.com"),
+		ImmichAPIURL:      getEnv("IMMICH_API_URL", ""),
 		ImmichAPIKey:      getEnv("IMMICH_API_KEY", ""),
 		ImmichDeviceID:    getEnv("IMMICH_DEVICE_ID", ""),
 		ImmichAlbumID:     getEnv("IMMICH_ALBUM_ID", ""),
