@@ -340,10 +340,10 @@ func (r *EventRepo) Create(ctx context.Context, event *model.Event) (*model.Even
 }
 
 func (r *EventRepo) GetByID(ctx context.Context, id string) (*model.Event, error) {
-	query := `SELECT e.id, e.business_id, e.name, e.slug, COALESCE(e.description, ''), e.start_date, e.end_date, e.status, e.total_photo_limit, e.guest_photo_limit, e.allow_downloads, e.created_at, e.updated_at, COALESCE(p.cnt, 0) as photo_count FROM events e LEFT JOIN (SELECT event_id, COUNT(*) as cnt FROM photos WHERE status = 'active' GROUP BY event_id) p ON e.id = p.event_id WHERE e.id = $1`
+	query := `SELECT e.id, e.business_id, e.name, e.slug, COALESCE(e.description, ''), e.start_date, e.end_date, e.status, e.total_photo_limit, e.guest_photo_limit, e.allow_downloads, e.created_at, e.updated_at, COALESCE(e.immich_album_id, ''), COALESCE(p.cnt, 0) as photo_count FROM events e LEFT JOIN (SELECT event_id, COUNT(*) as cnt FROM photos WHERE status = 'active' GROUP BY event_id) p ON e.id = p.event_id WHERE e.id = $1`
 	var event model.Event
 	err := r.db.pool.QueryRow(ctx, query, id).Scan(
-		&event.ID, &event.BusinessID, &event.Name, &event.Slug, &event.Description, &event.StartDate, &event.EndDate, &event.Status, &event.TotalPhotoLimit, &event.GuestPhotoLimit, &event.AllowDownloads, &event.CreatedAt, &event.UpdatedAt, &event.PhotoCount,
+		&event.ID, &event.BusinessID, &event.Name, &event.Slug, &event.Description, &event.StartDate, &event.EndDate, &event.Status, &event.TotalPhotoLimit, &event.GuestPhotoLimit, &event.AllowDownloads, &event.CreatedAt, &event.UpdatedAt, &event.ImmichAlbumID, &event.PhotoCount,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("fetching event: %w", err)
@@ -352,10 +352,10 @@ func (r *EventRepo) GetByID(ctx context.Context, id string) (*model.Event, error
 }
 
 func (r *EventRepo) GetBySlug(ctx context.Context, slug string) (*model.Event, error) {
-	query := `SELECT e.id, e.business_id, e.name, e.slug, COALESCE(e.description, ''), e.start_date, e.end_date, e.status, e.total_photo_limit, e.guest_photo_limit, e.allow_downloads, e.created_at, e.updated_at, COALESCE(p.cnt, 0) as photo_count FROM events e LEFT JOIN (SELECT event_id, COUNT(*) as cnt FROM photos WHERE status = 'active' GROUP BY event_id) p ON e.id = p.event_id WHERE e.slug = $1`
+	query := `SELECT e.id, e.business_id, e.name, e.slug, COALESCE(e.description, ''), e.start_date, e.end_date, e.status, e.total_photo_limit, e.guest_photo_limit, e.allow_downloads, e.created_at, e.updated_at, COALESCE(e.immich_album_id, ''), COALESCE(p.cnt, 0) as photo_count FROM events e LEFT JOIN (SELECT event_id, COUNT(*) as cnt FROM photos WHERE status = 'active' GROUP BY event_id) p ON e.id = p.event_id WHERE e.slug = $1`
 	var event model.Event
 	err := r.db.pool.QueryRow(ctx, query, slug).Scan(
-		&event.ID, &event.BusinessID, &event.Name, &event.Slug, &event.Description, &event.StartDate, &event.EndDate, &event.Status, &event.TotalPhotoLimit, &event.GuestPhotoLimit, &event.AllowDownloads, &event.CreatedAt, &event.UpdatedAt, &event.PhotoCount,
+		&event.ID, &event.BusinessID, &event.Name, &event.Slug, &event.Description, &event.StartDate, &event.EndDate, &event.Status, &event.TotalPhotoLimit, &event.GuestPhotoLimit, &event.AllowDownloads, &event.CreatedAt, &event.UpdatedAt, &event.ImmichAlbumID, &event.PhotoCount,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("fetching event: %w", err)
