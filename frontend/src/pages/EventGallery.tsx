@@ -67,7 +67,7 @@ export default function EventGallery() {
   const loadGuestInfo = async () => {
     if (!guestToken || !slug) return
     try {
-      const res = await listMyPhotos(slug, guestToken)
+      const res = await listMyPhotos(slug, guestToken, event?.guest_photo_limit || 30)
       const myPhotoCount = res.photos?.length || 0
       setGuestInfo({
         photoCount: myPhotoCount,
@@ -93,7 +93,8 @@ export default function EventGallery() {
     if (!guestName.trim() || !slug) return
     try {
       const res = await registerGuest(slug, guestName)
-      const token = res.guest_token || res.guest?.guest_token
+      // `token` is the usable one; guest.guest_token holds its hash.
+      const token = res.token
       setGuestToken(token)
       localStorage.setItem(`guest_${slug}`, token)
       

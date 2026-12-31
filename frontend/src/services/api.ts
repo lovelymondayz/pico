@@ -13,6 +13,13 @@ function authHeaders(): Record<string, string> {
 
 async function handleRes(res: Response) {
   if (!res.ok) {
+    // An expired session on an owner or admin page: back to the login instead of an empty screen.
+    if (res.status === 401 && getToken() && /\/(business|admin)\//.test(res.url)) {
+      localStorage.removeItem('pico_token')
+      localStorage.removeItem('pico_user')
+      localStorage.removeItem('pico_business')
+      window.location.assign('/login')
+    }
     const err = await res.json().catch(() => ({ error: 'Request failed' }))
     throw new Error(err.error || 'Request failed')
   }
@@ -150,11 +157,13 @@ export async function uploadCoverImage(eventId: string, file: File) {
   return handleRes(res)
 }
 
-export async function downloadPhotos(id: string) {
-  const res = await fetch(`${API_BASE}/business/events/${id}/download`, {
+/** The ZIP needs the login header, so it is fetched here instead of opened as a link. */
+export async function downloadPhotosZip(id: string): Promise<Blob> {
+  const res = await fetch(`${API_BASE}/business/events/${id}/download-zip`, {
     headers: { ...authHeaders() },
   })
-  return handleRes(res)
+  if (!res.ok) await handleRes(res)
+  return res.blob()
 }
 
 export async function closeEvent(id: string) {
@@ -224,9 +233,10 @@ export async function listAllBusinesses() {
 }
 
 export async function suspendBusiness(id: string, suspended: boolean) {
-  const res = await fetch(`${API_BASE}/admin/businesses/${id}/${suspended ? 'suspend' : 'activate'}`, {
+  const res = await fetch(`${API_BASE}/admin/businesses/${id}/suspend`, {
     method: 'PUT',
-    headers: { ...authHeaders() },
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ suspended }),
   })
   return handleRes(res)
 }

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useToastStore } from '../stores/toast'
-import { getEventByID, listPhotos, closeEvent, downloadPhotos } from '../services/api'
+import { getEventByID, listPhotos, closeEvent, downloadPhotosZip } from '../services/api'
 
 export default function EventDetail() {
   const { id } = useParams<{ id: string }>()
@@ -45,20 +45,12 @@ export default function EventDetail() {
 
   const handleDownload = async () => {
     try {
-      const res = await downloadPhotos(event.id)
-      if (res.photos && res.photos.length > 0) {
-        res.photos.forEach((p: any, i: number) => {
-          setTimeout(() => {
-            const a = document.createElement('a')
-            a.href = p.url
-            a.download = p.filename
-            a.target = '_blank'
-            document.body.appendChild(a)
-            a.click()
-            document.body.removeChild(a)
-          }, i * 500)
-        })
-      }
+      const url = URL.createObjectURL(await downloadPhotosZip(event.id))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${event.slug}.zip`
+      a.click()
+      URL.revokeObjectURL(url)
     } catch (err: any) {
       useToastStore.getState().addToast(err.message || 'Failed to download photos', 'error')
     }
