@@ -1,79 +1,47 @@
+import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { LogOut } from 'lucide-react'
 import { useAuthStore } from '../stores/auth'
+import Mark from './Mark'
 
-export default function Layout({ children }: { children: React.ReactNode }) {
-  const { user, isAuthenticated, logout } = useAuthStore()
-  const location = useLocation()
+/** Frame for the pages behind the login. */
+export default function Layout({ children }: { children: ReactNode }) {
+  const { user, logout } = useAuthStore()
+  const { pathname } = useLocation()
 
-  const isActive = (path: string) => location.pathname.startsWith(path)
+  const links = [
+    { to: '/dashboard', label: 'Events', active: pathname.startsWith('/dashboard') || pathname.startsWith('/events') },
+    ...(user?.role === 'admin' ? [{ to: '/admin', label: 'Admin', active: pathname.startsWith('/admin') }] : []),
+  ]
 
   return (
-    <div className="min-h-screen bg-bg">
-      <nav className="bg-surface border-b border-border sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            <div className="flex items-center">
-              <Link to="/" className="text-xl font-semibold text-primary">Pico</Link>
-              {isAuthenticated && (
-                <div className="hidden sm:flex sm:ml-8 space-x-4">
-                  <Link
-                    to="/dashboard"
-                    className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                      isActive('/dashboard') ? 'bg-primary-subtle text-primary' : 'text-text-muted hover:text-text'
-                    }`}
-                  >
-                    Dashboard
-                  </Link>
-                  <Link
-                    to="/events"
-                    className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                      isActive('/events') ? 'bg-primary-subtle text-primary' : 'text-text-muted hover:text-text'
-                    }`}
-                  >
-                    Events
-                  </Link>
-                  {user?.role === 'admin' && (
-                    <Link
-                      to="/admin"
-                      className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                        isActive('/admin') ? 'bg-primary-subtle text-primary' : 'text-text-muted hover:text-text'
-                      }`}
-                    >
-                      Admin
-                    </Link>
-                  )}
-                </div>
-              )}
-            </div>
-            <div className="flex items-center space-x-4">
-              {isAuthenticated ? (
-                <>
-                  <span className="hidden sm:inline text-sm text-text-muted">{user?.name}</span>
-                  <span className="hidden sm:inline px-2 py-1 text-xs rounded-full bg-primary-subtle text-primary">
-                    {user?.role}
-                  </span>
-                  <button
-                    onClick={logout}
-                    className="text-sm text-text-muted hover:text-text"
-                  >
-                    Logout
-                  </button>
-                </>
-              ) : (
-                <Link
-                  to="/login"
-                  className="px-4 py-2 bg-primary text-text rounded-lg text-sm font-medium hover:bg-primary-hover transition-colors"
-                >
-                  Login
-                </Link>
-              )}
-            </div>
-          </div>
+    <div className="min-h-full">
+      <header className="border-b border-border bg-surface">
+        <div className="mx-auto flex max-w-6xl items-center gap-1 px-4 py-2 md:px-8">
+          <Link to="/" className="mr-2 flex min-h-11 items-center gap-2 text-lg font-semibold sm:mr-6">
+            <Mark size={28} /> Pico
+          </Link>
+          <nav aria-label="Main" className="flex flex-1 gap-1">
+            {links.map(({ to, label, active }) => (
+              <Link
+                key={to}
+                to={to}
+                aria-current={active ? 'page' : undefined}
+                className={`flex min-h-11 items-center rounded-md px-3 transition-colors duration-fast ${
+                  active ? 'bg-primary-subtle font-semibold text-primary' : 'text-text-muted hover:bg-surface-alt hover:text-text'
+                }`}
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
+          <span className="hidden max-w-xs truncate px-2 text-sm text-text-muted sm:block">{user?.name}</span>
+          <button onClick={logout} aria-label="Sign out" className="icon-btn text-text-muted hover:bg-surface-alt hover:text-text">
+            <LogOut size={20} strokeWidth={1.5} aria-hidden="true" />
+          </button>
         </div>
-      </nav>
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {children}
-      </main>
+      </header>
+      <main className="mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-10">{children}</main>
     </div>
   )
 }

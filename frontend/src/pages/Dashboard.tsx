@@ -1,129 +1,90 @@
-import { useState, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getBusinessEvents, businessStats, closeEvent } from '../services/api'
-import { useAuthStore } from '../stores/auth'
-import { useToastStore } from '../stores/toast'
+import { Plus } from 'lucide-react'
+import { businessStats, getBusinessEvents, type PicoEvent } from '../services/api'
+import { EventStatus, LoadError, Loading } from '../components/States'
+import { dayRange, messageOf, plural } from '../lib/format'
 
-interface Event {
-  id: string
-  name: string
-  slug: string
-  photo_count?: number
-  status: string
-  created_at: string
-  total_photo_limit: number
-  guest_photo_limit: number
+interface Stats {
+  total_photos: number
+  remaining_photos: number
+  total_guests: number
 }
 
 export default function Dashboard() {
-  const [events, setEvents] = useState<Event[]>([])
-  const [stats, setStats] = useState<any>(null)
+  const [events, setEvents] = useState<PicoEvent[]>([])
+  const [stats, setStats] = useState<Stats | null>(null)
   const [loading, setLoading] = useState(true)
-  const { user } = useAuthStore()
-  const addToast = useToastStore((s) => s.addToast)
+  const [error, setError] = useState('')
 
-  useEffect(() => {
-    loadData()
-  }, [])
-
-  const loadData = async () => {
+  const load = useCallback(async () => {
+    setError('')
     try {
-      const [eventsRes, statsRes] = await Promise.all([
-        getBusinessEvents(),
-        businessStats(),
-      ])
+      const [eventsRes, statsRes] = await Promise.all([getBusinessEvents(), businessStats()])
       setEvents(eventsRes.events || [])
-      setStats(statsRes?.stats || null)
-    } catch {
-      addToast('Failed to load dashboard', 'error')
+      setStats(statsRes.stats || null)
+    } catch (err) {
+      const message = messageOf(err, 'The server did not answer.')
+      setError(message === 'business not found' ? 'This account has no business, so it has no events of its own.' : message)
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
-  const handleClose = async (id: string) => {
-    if (!confirm('Are you sure you want to close this event? This cannot be undone.')) return
-    try {
-      await closeEvent(id)
-      addToast('Event closed', 'success')
-      loadData()
-    } catch {
-      addToast('Failed to close event', 'error')
-    }
-  }
-
-  if (loading) {
-    return (
-      <div className="space-y-8">
-        <div className="h-8 w-48 bg-surface-alt rounded animate-pulse" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1,2,3,4].map(i => <div key={i} className="h-28 bg-surface-alt rounded-xl animate-pulse" />)}
-        </div>
-        <div className="h-64 bg-surface-alt rounded-xl animate-pulse" />
-      </div>
-    )
-  }
+  useEffect(() => {
+    load()
+  }, [load])
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-text">Dashboard</h1>
-          <p className="text-text-muted">Welcome back, {user?.name}</p>
+          <h1 className="text-3xl font-semibold">Your events</h1>
+          {stats && (
+            <p className="mt-1 text-text-muted">
+              {plural(stats.total_photos, 'photo')} from {plural(stats.total_guests, 'guest')}. Your plan has room for{' '}
+              {stats.remaining_photos.toLocaleString()} more.
+            </p>
+          )}
         </div>
-        <Link to="/events/new" className="px-4 py-2 bg-primary text-text rounded-lg text-sm font-medium hover:bg-primary-hover transition-colors">
-          + New Event
+        <Link to="/events/new" className="btn-primary w-full sm:w-auto">
+          <Plus size={20} strokeWidth={1.5} aria-hidden="true" /> New event
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-surface rounded-xl border border-border p-6">
-          <p className="text-sm font-medium text-text-muted">Total Events</p>
-          <p className="mt-2 text-3xl font-semibold text-text">{stats?.total_events ?? events.length}</p>
-        </div>
-        <div className="bg-surface rounded-xl border border-border p-6">
-          <p className="text-sm font-medium text-text-muted">Active Events</p>
-          <p className="mt-2 text-3xl font-semibold text-primary">{stats?.active_events ?? events.filter(e => e.status === 'active').length}</p>
-        </div>
-        <div className="bg-surface rounded-xl border border-border p-6">
-          <p className="text-sm font-medium text-text-muted">Total Photos</p>
-          <p className="mt-2 text-3xl font-semibold text-text">{stats?.total_photos ?? 0}</p>
-        </div>
-        <div className="bg-surface rounded-xl border border-border p-6">
-          <p className="text-sm font-medium text-text-muted">Remaining Quota</p>
-          <p className="mt-2 text-3xl font-semibold text-text">{stats?.remaining_photos ?? '—'}</p>
-        </div>
-      </div>
-
-      <div className="bg-surface rounded-xl border border-border overflow-hidden">
-        <div className="px-6 py-4 border-b border-border">
-          <h2 className="text-lg font-semibold text-text">Your Events</h2>
-        </div>
-        <div className="divide-y divide-border">
-          {events.map((event) => (
-            <div key={event.id} className="px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-surface-alt">
-              <div className="flex-1 min-w-0">
-                <Link to={`/events/${event.id}`} className="font-medium text-text hover:text-primary truncate block">
-                  {event.name}
+      <div className="mt-6 md:mt-8">
+        {loading ? (
+          <Loading what="your events" />
+        ) : error ? (
+          <LoadError what="your events" message={error} onRetry={load} />
+        ) : events.length === 0 ? (
+          <div className="card">
+            <h2 className="text-lg font-semibold">No events yet</h2>
+            <p className="mt-1 text-text-muted">Create one, then put its QR code where your guests can see it.</p>
+          </div>
+        ) : (
+          <ul className="grid gap-4 md:grid-cols-2">
+            {events.map((event) => (
+              <li key={event.id}>
+                <Link
+                  to={`/events/${event.id}`}
+                  className="flex h-full items-stretch overflow-hidden rounded-lg border border-border bg-surface transition-colors duration-fast hover:border-primary"
+                >
+                  <span className="flex w-24 shrink-0 flex-col items-center justify-center bg-film p-3 text-film-mark">
+                    <span className="text-3xl font-semibold">{event.photo_count}</span>
+                    <span className="text-xs">of {event.total_photo_limit}</span>
+                    <span className="sr-only"> photos</span>
+                  </span>
+                  <span className="min-w-0 flex-1 p-4">
+                    <span className="block break-words text-lg font-semibold">{event.name}</span>
+                    <span className="mb-2 mt-1 block text-sm text-text-muted">{dayRange(event.start_date, event.end_date)}</span>
+                    <EventStatus status={event.status} />
+                  </span>
                 </Link>
-                <p className="text-sm text-text-muted">{event.photo_count || 0} photos · Created {new Date(event.created_at).toLocaleDateString()}</p>
-              </div>
-              <div className="flex items-center space-x-3">
-                <span className={`px-2 py-1 text-xs rounded-full ${event.status === 'active' ? 'bg-success-subtle text-success' : 'bg-surface-alt text-text-muted'}`}>
-                  {event.status}
-                </span>
-                <button onClick={() => handleClose(event.id)} className="px-3 py-1 text-sm text-danger hover:bg-danger-subtle rounded-md">
-                  Close
-                </button>
-              </div>
-            </div>
-          ))}
-          {events.length === 0 && (
-            <div className="px-6 py-12 text-center">
-              <p className="text-text-muted">No events yet. Create your first event!</p>
-            </div>
-          )}
-        </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   )

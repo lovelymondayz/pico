@@ -8,7 +8,7 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['Inter Variable', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
       },
       colors: {
         neutral: {
@@ -32,18 +32,28 @@ const config: Config = {
         text: '#1E293B',
         'text-muted': '#64748B',
         'text-subtle': '#94A3B8',
-        primary: '#10B981',
-        'primary-hover': '#059669',
-        'primary-active': '#047857',
-        'primary-subtle': '#ECFDF5',
+        primary: '#B8410F',
+        'primary-hover': '#9C360B',
+        'primary-active': '#7F2C09',
+        'primary-subtle': '#FCF3EE',
+        // The contact sheet: film base, and the orange edge print and pencil marks on it.
+        film: '#1F1A17',
+        'film-frame': '#3A322D',
+        'film-mark': '#F2A071',
         success: '#22C55E',
+        'success-strong': '#15803D',
         'success-subtle': '#F0FDF4',
         warning: '#F59E0B',
+        'warning-strong': '#B45309',
         'warning-subtle': '#FFFBEB',
         danger: '#EF4444',
+        'danger-strong': '#B91C1C',
         'danger-subtle': '#FEF2F2',
         info: '#3B82F6',
         'info-subtle': '#EFF6FF',
+      },
+      fontSize: {
+        headline: ['3rem', { lineHeight: '3.25rem' }],
       },
       borderRadius: {
         sm: '0.375rem',
@@ -56,6 +66,9 @@ const config: Config = {
         sm: '0 1px 2px rgba(15, 23, 42, 0.06)',
         md: '0 2px 8px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04)',
         lg: '0 8px 24px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06)',
+      },
+      transitionTimingFunction: {
+        DEFAULT: 'ease-out',
       },
       transitionDuration: {
         fast: '120ms',

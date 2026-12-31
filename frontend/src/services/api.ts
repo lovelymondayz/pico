@@ -2,6 +2,39 @@
 
 const API_BASE = import.meta.env.VITE_API_URL || 'https://backend-pico.arjism.com/api/v1'
 
+export interface Photo {
+  id: string
+  url: string
+  thumbnail_url: string
+  original_filename: string
+  created_at: string
+}
+
+export interface PicoEvent {
+  id: string
+  name: string
+  slug: string
+  description?: string
+  photo_count: number
+  start_date: string
+  end_date: string
+  status: string
+  total_photo_limit: number
+  guest_photo_limit: number
+  allow_downloads: boolean
+  created_at: string
+}
+
+/** A failed API call. `status` tells a closed event (410) from a missing one (404). */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message)
+  }
+}
+
 function getToken(): string | null {
   return localStorage.getItem('pico_token')
 }
@@ -21,7 +54,7 @@ async function handleRes(res: Response) {
       window.location.assign('/login')
     }
     const err = await res.json().catch(() => ({ error: 'Request failed' }))
-    throw new Error(err.error || 'Request failed')
+    throw new ApiError(err.error || 'Request failed', res.status)
   }
   return res.json()
 }

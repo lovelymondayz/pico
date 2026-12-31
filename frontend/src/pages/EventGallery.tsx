@@ -1,276 +1,260 @@
-import { useState, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
-import { getEvent, registerGuest, listPhotos, uploadPhoto, searchPhotos, listMyPhotos } from '../services/api'
+import { ImagePlus, Link2, Search } from 'lucide-react'
+import { ApiError, getEvent, listMyPhotos, registerGuest, uploadPhoto, type Photo, type PicoEvent } from '../services/api'
+import ContactSheet from '../components/ContactSheet'
+import Mark from '../components/Mark'
+import { Loading, LoadError } from '../components/States'
+import { dayRange, messageOf, plural } from '../lib/format'
+import { shrinkPhoto } from '../lib/shrinkPhoto'
+import { usePhotos } from '../lib/usePhotos'
 import { useToastStore } from '../stores/toast'
-import { X } from 'lucide-react'
 
-interface Photo {
-  id: string
-  url: string
-  thumbnail_url: string
-  original_filename: string
-  width: number
-  height: number
-  created_at: string
-}
+const SEARCH_DELAY_MS = 300
 
 export default function EventGallery() {
-  const { slug } = useParams<{ slug: string }>()
-  const [event, setEvent] = useState<any>(null)
-  const [photos, setPhotos] = useState<Photo[]>([])
-  const [guestName, setGuestName] = useState('')
-  const [guestToken, setGuestToken] = useState<string | null>(localStorage.getItem(`guest_${slug}`))
-  const [guestInfo, setGuestInfo] = useState<{photoCount: number, photoLimit: number} | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [uploading, setUploading] = useState(false)
-  const [lightbox, setLightbox] = useState<Photo | null>(null)
-  const [showMyPhotos, setShowMyPhotos] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const addToast = useToastStore((s) => s.addToast)
+  const { slug = '' } = useParams()
+  const [event, setEvent] = useState<PicoEvent | null>(null)
+  const [problem, setProblem] = useState<{ status: number; message: string } | null>(null)
 
-  useEffect(() => {
-    if (slug) loadEvent()
+  const load = useCallback(async () => {
+    setProblem(null)
+    try {
+      const res = await getEvent(slug)
+      setEvent(res.event)
+    } catch (err) {
+      setProblem({ status: err instanceof ApiError ? err.status : 0, message: messageOf(err, 'The server did not answer.') })
+    }
   }, [slug])
 
   useEffect(() => {
-    if (event?.id) loadPhotos()
-  }, [event?.id, searchQuery, showMyPhotos])
+    load()
+  }, [load])
 
-  const loadEvent = async () => {
-    try {
-      const res = await getEvent(slug!)
-      setEvent(res.event || res)
-    } catch {
-      addToast('Event not found', 'error')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const loadPhotos = async () => {
-    try {
-      let res
-      if (showMyPhotos && guestToken) {
-        res = await listMyPhotos(slug!, guestToken)
-      } else if (searchQuery.trim()) {
-        res = await searchPhotos(slug!, searchQuery)
-      } else {
-        res = await listPhotos(slug!)
-      }
-      setPhotos(res.photos || [])
-    } catch {
-      addToast('Failed to load photos', 'error')
-    }
-  }
-
-  const loadGuestInfo = async () => {
-    if (!guestToken || !slug) return
-    try {
-      const res = await listMyPhotos(slug, guestToken, event?.guest_photo_limit || 30)
-      const myPhotoCount = res.photos?.length || 0
-      setGuestInfo({
-        photoCount: myPhotoCount,
-        photoLimit: event?.guest_photo_limit || 0
-      })
-    } catch {
-      // Fallback: try to get from localStorage
-      const stored = localStorage.getItem(`guest_info_${slug}`)
-      if (stored) {
-        setGuestInfo(JSON.parse(stored))
-      }
-    }
-  }
-
-  useEffect(() => {
-    if (guestToken && event) {
-      loadGuestInfo()
-    }
-  }, [guestToken, event])
-
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!guestName.trim() || !slug) return
-    try {
-      const res = await registerGuest(slug, guestName)
-      // `token` is the usable one; guest.guest_token holds its hash.
-      const token = res.token
-      setGuestToken(token)
-      localStorage.setItem(`guest_${slug}`, token)
-      
-      const limit = event?.guest_photo_limit || 0
-      const info = { photoCount: 0, photoLimit: limit }
-      setGuestInfo(info)
-      localStorage.setItem(`guest_info_${slug}`, JSON.stringify(info))
-      
-      addToast(`Welcome! You can upload ${limit} photos.`, 'success')
-    } catch {
-      addToast('Failed to register as guest', 'error')
-    }
-  }
-
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file || !slug) return
-    
-    if (guestInfo && guestInfo.photoCount >= guestInfo.photoLimit) {
-      addToast(`You've reached your limit of ${guestInfo.photoLimit} photos`, 'error')
-      return
-    }
-    
-    setUploading(true)
-    try {
-      await uploadPhoto(slug, guestToken || '', file)
-      addToast('Photo uploaded!', 'success')
-      
-      if (guestInfo) {
-        const newInfo = { ...guestInfo, photoCount: guestInfo.photoCount + 1 }
-        setGuestInfo(newInfo)
-        localStorage.setItem(`guest_info_${slug}`, JSON.stringify(newInfo))
-      }
-      
-      await loadPhotos()
-      setTimeout(() => loadPhotos(), 500)
-      setTimeout(() => loadPhotos(), 1500)
-    } catch (err: any) {
-      addToast(err.message || 'Upload failed', 'error')
-    }
-    setUploading(false)
-    if (fileInputRef.current) fileInputRef.current.value = ''
-  }
-
-  const copyLink = () => {
-    const link = `${window.location.origin}/e/${slug}`
-    navigator.clipboard.writeText(link)
-    addToast('Guest link copied!', 'success')
-  }
-
-  const remainingPhotos = guestInfo ? guestInfo.photoLimit - guestInfo.photoCount : null
-  const hasReachedLimit = remainingPhotos !== null && remainingPhotos <= 0
-
-  if (loading) return <div className="flex items-center justify-center h-screen"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div></div>
-
-  if (!event) return <div className="text-center py-20"><p className="text-text-muted">Event not found</p></div>
+  if (event) return <Gallery event={event} />
 
   return (
-    <div className="min-h-screen bg-bg">
-      <div className="relative h-48 bg-primary">
-        <div className="absolute inset-0 flex items-center justify-center">
-          <h1 className="text-3xl font-semibold text-text text-center px-4">{event.name}</h1>
-        </div>
+    <main className="mx-auto min-h-full max-w-md px-4 py-10">
+      <Mark size={40} />
+      <div className="mt-6">
+        {!problem && <Loading what="the event" />}
+        {problem?.status === 410 && (
+          <>
+            <h1 className="text-3xl font-semibold">This event is closed</h1>
+            <p className="mt-2 text-text-muted">The gallery no longer opens. Ask the host if you still need a photo.</p>
+          </>
+        )}
+        {problem?.status === 404 && (
+          <>
+            <h1 className="text-3xl font-semibold">No event at this address</h1>
+            <p className="mt-2 text-text-muted">Scan the code again, or ask the host for the link.</p>
+          </>
+        )}
+        {problem && ![404, 410].includes(problem.status) && <LoadError what="the event" message={problem.message} onRetry={load} />}
       </div>
+    </main>
+  )
+}
 
-      <div className="max-w-6xl mx-auto px-4 py-8">
-        {!guestToken && (
-          <div className="mb-8 bg-surface rounded-xl border border-border p-6 max-w-md mx-auto">
-            <h2 className="text-lg font-semibold text-text mb-4">Join this event</h2>
-            <form onSubmit={handleRegister} className="flex gap-3">
-              <input type="text" value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Your name" required className="flex-1 px-4 py-2 border border-border rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none" />
-              <button type="submit" className="px-4 py-2 bg-primary text-text rounded-full font-medium hover:bg-primary-hover transition-colors">Join</button>
-            </form>
-            <div className="mt-4">
-              <p className="text-xs text-text-muted mb-2">Share this link with other guests:</p>
-              <div className="flex gap-2">
-                <input readOnly value={`${window.location.origin}/e/${slug}`} className="flex-1 px-3 py-1.5 text-xs bg-surface-alt border border-border rounded" />
-                <button onClick={copyLink} className="px-3 py-1.5 text-xs bg-surface border border-border rounded hover:bg-surface-alt transition-colors">Copy</button>
-              </div>
-            </div>
+function Gallery({ event }: { event: PicoEvent }) {
+  const { slug } = event
+  const tokenKey = `guest_${slug}`
+  const [token, setToken] = useState(() => localStorage.getItem(tokenKey))
+  const [name, setName] = useState('')
+  const [joining, setJoining] = useState(false)
+  const [mine, setMine] = useState<Photo[]>([])
+  const [onlyMine, setOnlyMine] = useState(false)
+  const [typed, setTyped] = useState('')
+  const [search, setSearch] = useState('')
+  const [progress, setProgress] = useState('')
+  const picker = useRef<HTMLInputElement>(null)
+  const addToast = useToastStore((s) => s.addToast)
+  const sheet = usePhotos(slug, search)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(typed.trim()), SEARCH_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [typed])
+
+  const loadMine = useCallback(async () => {
+    if (!token) return
+    try {
+      const res = await listMyPhotos(slug, token, event.guest_photo_limit)
+      setMine(res.photos || [])
+    } catch (err) {
+      // The server no longer knows this guest: ask for the name again.
+      if (err instanceof ApiError && err.status === 401) {
+        localStorage.removeItem(tokenKey)
+        setToken(null)
+      }
+    }
+  }, [slug, token, tokenKey, event.guest_photo_limit])
+
+  useEffect(() => {
+    loadMine()
+  }, [loadMine])
+
+  const mineIds = useMemo(() => new Set(mine.map((p) => p.id)), [mine])
+  const left = Math.max(0, event.guest_photo_limit - mine.length)
+
+  const join = async (e: FormEvent) => {
+    e.preventDefault()
+    setJoining(true)
+    try {
+      const res = await registerGuest(slug, name.trim())
+      // `token` is the usable one; guest.guest_token holds its hash.
+      localStorage.setItem(tokenKey, res.token)
+      setToken(res.token)
+    } catch (err) {
+      addToast(messageOf(err, 'That did not work. Try again.'), 'error')
+    }
+    setJoining(false)
+  }
+
+  const upload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []).slice(0, left)
+    e.target.value = ''
+    if (!token || files.length === 0) return
+
+    let done = 0
+    let failure = ''
+    for (const file of files) {
+      setProgress(files.length > 1 ? `Adding ${done + 1} of ${files.length}` : 'Adding your photo')
+      try {
+        await uploadPhoto(slug, token, await shrinkPhoto(file))
+        done++
+      } catch (err) {
+        failure = messageOf(err, 'The upload failed.')
+        break
+      }
+    }
+    setProgress('')
+    if (failure) addToast(`${done} of ${files.length} added. ${failure}`, 'error')
+    else addToast(`${plural(done, 'photo')} added`, 'success')
+    if (done > 0) {
+      sheet.reload()
+      loadMine()
+    }
+  }
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/e/${slug}`)
+      addToast('Link copied', 'success')
+    } catch {
+      addToast('The link was not copied. Copy it from the address bar.', 'error')
+    }
+  }
+
+  const shown = onlyMine ? mine : sheet.photos
+
+  return (
+    <div className="flex min-h-full flex-col">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-8 pt-4 md:px-8 md:pt-8">
+        <header>
+          <div className="flex items-center justify-between">
+            <Mark size={32} />
+            <button onClick={copyLink} className="btn-outline">
+              <Link2 size={20} strokeWidth={1.5} aria-hidden="true" /> Copy link
+            </button>
           </div>
+          <h1 className="mt-5 break-words text-3xl font-semibold md:text-headline">{event.name}</h1>
+          <p className="mt-2 text-text-muted">
+            {dayRange(event.start_date, event.end_date)}, {plural(sheet.total, 'photo')}
+          </p>
+          {event.description && <p className="mt-3 max-w-prose">{event.description}</p>}
+        </header>
+
+        {!token && (
+          <form onSubmit={join} className="card mt-6 max-w-xl">
+            <h2 className="text-lg font-semibold">Add your photos</h2>
+            <p className="mt-1 text-text-muted">You can add up to {plural(event.guest_photo_limit, 'photo')}.</p>
+            <label htmlFor="guest-name" className="label mt-4">
+              Your name
+            </label>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <input id="guest-name" className="input" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} />
+              <button type="submit" disabled={joining} className="btn-primary shrink-0">
+                {joining ? 'One moment' : 'Continue'}
+              </button>
+            </div>
+          </form>
         )}
 
-        {guestToken && (
-          <div className="mb-8">
-            {/* Photo Counter */}
-            {guestInfo && (
-              <div className={`mb-4 p-4 rounded-xl border text-center ${
-                hasReachedLimit 
-                  ? 'bg-warning-subtle border-warning' 
-                  : 'bg-surface border-border'
-              }`}>
-                {hasReachedLimit ? (
-                  <div>
-                    <p className="text-warning font-semibold">You've uploaded all your photos!</p>
-                    <p className="text-sm text-text-muted mt-1">
-                      {guestInfo.photoCount} of {guestInfo.photoLimit} photos uploaded
-                    </p>
-                  </div>
-                ) : (
-                  <div>
-                    <p className="text-text font-semibold">
-                      {remainingPhotos} photo{remainingPhotos !== 1 ? 's' : ''} remaining
-                    </p>
-                    <p className="text-sm text-text-muted mt-1">
-                      {guestInfo.photoCount} of {guestInfo.photoLimit} photos uploaded
-                    </p>
-                    <div className="mt-2 w-full bg-surface-alt rounded-full h-2 overflow-hidden">
-                      <div 
-                        className="bg-primary h-full rounded-full transition-all duration-300"
-                        style={{ width: `${(guestInfo.photoCount / guestInfo.photoLimit) * 100}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Upload Controls */}
-            <div className="flex justify-center">
-              <input 
-                ref={fileInputRef} 
-                type="file" 
-                accept="image/*" 
-                onChange={handleUpload} 
-                className="hidden" 
-                id="photo-upload" 
-                disabled={hasReachedLimit}
-              />
-              <div className="flex gap-3 flex-wrap justify-center">
-                <label 
-                  htmlFor="photo-upload" 
-                  className={`px-6 py-3 rounded-full font-medium transition-colors ${
-                    hasReachedLimit 
-                      ? 'bg-surface-alt text-text-muted cursor-not-allowed' 
-                      : 'bg-primary text-text hover:bg-primary-hover cursor-pointer'
+        <div className="mb-3 mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+          {token && (
+            <div role="group" aria-label="Which photos" className="flex gap-1 rounded-md border border-border-strong bg-surface">
+              {[false, true].map((value) => (
+                <button
+                  key={String(value)}
+                  onClick={() => setOnlyMine(value)}
+                  aria-pressed={onlyMine === value}
+                  className={`min-h-11 flex-1 whitespace-nowrap rounded-md px-4 font-semibold transition-colors duration-fast ${
+                    onlyMine === value ? 'bg-text text-surface' : 'text-text-muted hover:text-text'
                   }`}
                 >
-                  {uploading ? 'Uploading...' : hasReachedLimit ? 'Limit Reached' : '+ Upload Photo'}
-                </label>
-                <button 
-                  onClick={() => setShowMyPhotos(!showMyPhotos)} 
-                  className={`px-6 py-3 rounded-full font-medium transition-colors ${
-                    showMyPhotos 
-                      ? 'bg-primary-subtle text-primary border border-primary' 
-                      : 'bg-surface border border-border text-text hover:bg-surface-alt'
-                  }`}
-                >
-                  {showMyPhotos ? 'All Photos' : 'My Photos'}
+                  {value ? `Yours (${mine.length})` : 'All photos'}
                 </button>
-              </div>
+              ))}
             </div>
+          )}
+          {!onlyMine && (
+            <div className="relative sm:max-w-sm sm:flex-1">
+              <Search size={20} strokeWidth={1.5} aria-hidden="true" className="absolute left-3 top-3 text-text-muted" />
+              <input
+                type="search"
+                aria-label="Search by guest or file name"
+                placeholder="Guest or file name"
+                className="input pl-10"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+              />
+            </div>
+          )}
+        </div>
+
+        {shown.length > 0 && (
+          <ContactSheet photos={shown} numbers={sheet.numbers} mine={mineIds} allowDownload={event.allow_downloads} />
+        )}
+
+        {!onlyMine && sheet.error && <LoadError what="the photos" message={sheet.error} onRetry={sheet.reload} />}
+        {!onlyMine && sheet.loading && shown.length === 0 && <Loading what="photos" />}
+        {!onlyMine && sheet.hasMore && !sheet.error && (
+          <button onClick={sheet.loadMore} disabled={sheet.loading} className="btn-outline mt-4 w-full">
+            {sheet.loading ? 'Loading' : 'Show more photos'}
+          </button>
+        )}
+        {shown.length === 0 && (onlyMine || (!sheet.loading && !sheet.error)) && (
+          <p className="on-film rounded-sm bg-film px-5 py-12 text-center text-surface">
+            {onlyMine
+              ? 'You have not added a photo yet.'
+              : search
+                ? `Nothing found for "${search}".`
+                : 'The sheet is still empty. The first photo gets number 1.'}
+          </p>
+        )}
+      </main>
+
+      {token && (
+        <div className="sticky bottom-0 border-t border-border bg-surface">
+          <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 md:px-8">
+            <p className="flex-1 text-sm" role="status">
+              {progress || (left > 0 ? `You can add ${left} more` : `You added all ${event.guest_photo_limit} of your photos`)}
+            </p>
+            {/* Naming the types makes iPhones convert HEIC to JPEG, which the server needs. */}
+            <input
+              ref={picker}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              onChange={upload}
+              className="hidden"
+              aria-label="Choose photos"
+            />
+            <button onClick={() => picker.current?.click()} disabled={!!progress || left === 0} className="btn-primary">
+              <ImagePlus size={20} strokeWidth={1.5} aria-hidden="true" /> Add photos
+            </button>
           </div>
-        )}
-
-        <div className="mb-6">
-          <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search by filename or guest name..." className="w-full px-4 py-2 border border-border rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent outline-none" />
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-          {photos.map((photo) => (
-            <div key={photo.id} onClick={() => setLightbox(photo)} className="aspect-square rounded-lg overflow-hidden cursor-pointer hover:opacity-90 transition-opacity bg-surface-alt">
-              <img src={photo.thumbnail_url || photo.url} alt={photo.original_filename} className="w-full h-full object-cover" loading="lazy" />
-            </div>
-          ))}
-        </div>
-
-        {photos.length === 0 && (
-          <div className="text-center py-12"><p className="text-text-muted">No photos yet. Be the first to upload!</p></div>
-        )}
-      </div>
-
-      {lightbox && (
-        <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4" onClick={() => setLightbox(null)}>
-          <img src={lightbox.url} alt={lightbox.original_filename} className="max-w-full max-h-full object-contain" />
-          <button onClick={() => setLightbox(null)} className="absolute top-4 right-4 text-white hover:text-border-strong"><X size={28} strokeWidth={1.5} aria-label="Close" /></button>
         </div>
       )}
     </div>

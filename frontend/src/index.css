@@ -1,12 +1,78 @@
+@font-face {
+  font-family: 'Inter Variable';
+  src: url('/fonts/inter-latin-wght.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-html, body, #root {
-  height: 100%;
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-bg font-sans text-text antialiased;
+  }
+
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-primary;
+  }
+
+  .on-film :focus-visible {
+    @apply outline-film-mark;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }
 
-body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  -webkit-font-smoothing: antialiased;
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-5 py-2.5 text-center font-semibold transition-colors duration-fast disabled:cursor-not-allowed;
+  }
+
+  .btn-primary {
+    @apply btn bg-primary text-surface hover:bg-primary-hover active:bg-primary-active disabled:bg-border disabled:text-text;
+  }
+
+  .btn-outline {
+    @apply btn border border-border-strong bg-surface text-text hover:bg-surface-alt active:bg-border;
+  }
+
+  .btn-danger {
+    @apply btn border border-danger-strong bg-surface text-danger-strong hover:bg-danger-subtle active:bg-danger-subtle;
+  }
+
+  .icon-btn {
+    @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md transition-colors duration-fast;
+  }
+
+  .text-link {
+    @apply inline-flex min-h-11 items-center gap-2 font-semibold text-primary hover:underline;
+  }
+
+  .card {
+    @apply rounded-lg border border-border bg-surface p-5 md:p-6;
+  }
+
+  .label {
+    @apply mb-1.5 block text-sm font-semibold;
+  }
+
+  .input {
+    @apply min-h-11 w-full rounded-md border border-border-strong bg-surface px-4 py-2.5 text-text placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary;
+  }
 }
