@@ -162,6 +162,10 @@ func (a *app) upload(slug, guest string) (int, map[string]any) {
 }
 
 func (a *app) uploadFile(slug, guest string, data []byte) (int, map[string]any) {
+	return a.send(uploadRequest(slug, guest, data))
+}
+
+func uploadRequest(slug, guest string, data []byte) *http.Request {
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	part, _ := form.CreatePart(textproto.MIMEHeader{
@@ -173,7 +177,7 @@ func (a *app) uploadFile(slug, guest string, data []byte) (int, map[string]any) 
 	req := httptest.NewRequest("POST", "/api/v1/e/"+slug+"/upload", &body)
 	req.Header.Set("Content-Type", form.FormDataContentType())
 	req.Header.Set("X-Guest-Token", guest)
-	return a.send(req)
+	return req
 }
 
 func jpegFile() []byte {
@@ -333,5 +337,70 @@ func TestMigrationsKeepAChangedAdminPassword(t *testing.T) {
 	}
 	if !a.canLogIn(seedAdmin, "changed-password") || a.canLogIn(seedAdmin, "from-environment") {
 		t.Error("the changed password was replaced")
+	}
+}
+
+func TestPhotoLimitPerGuest(t *testing.T) {
+	a := testApp(t)
+	h := a.host(t, "aa") // 2 photos per guest
+	guest := a.guest(t, h.slug)
+
+	// A failed upload does not use up a place.
+	for range 3 {
+		if code, _ := a.uploadFile(h.slug, guest, []byte("not a photo")); code != 400 {
+			t.Fatalf("broken file: got %d, want 400", code)
+		}
+	}
+
+	codes := make(chan int)
+	for range 6 {
+		go func() {
+			req := uploadRequest(h.slug, guest, jpegFile())
+			w := httptest.NewRecorder()
+			a.ServeHTTP(w, req)
+			codes <- w.Code
+		}()
+	}
+	got := map[int]int{}
+	for range 6 {
+		got[<-codes]++
+	}
+	if got[201] != 2 || got[403] != 4 {
+		t.Errorf("6 uploads at once with a limit of 2: got %v, want 2 x 201 and 4 x 403", got)
+	}
+
+	if code, _ := a.upload(h.slug, "made-up-token"); code != 401 {
+		t.Errorf("made-up token: got %d, want 401", code)
+	}
+	if code, res := a.upload(h.slug, a.guest(t, h.slug)); code != 201 {
+		t.Errorf("another guest: got %d, want 201: %v", code, res)
+	}
+
+	// The owner removes one photo, twice: one place is free again.
+	_, res := a.call("GET", "/api/v1/e/"+h.slug+"/photos/mine?token="+guest, "", nil)
+	photos := res["photos"].([]any)
+	if len(photos) == 0 {
+		t.Fatal("no photos")
+	}
+	path := "/api/v1/business/events/" + h.event + "/photos/" + photos[0].(map[string]any)["id"].(string)
+	for i, want := range []int{200, 400} {
+		if code, _ := a.call("DELETE", path, h.token, nil); code != want {
+			t.Errorf("delete %d: got %d, want %d", i+1, code, want)
+		}
+	}
+	for i, want := range []int{201, 403} {
+		if code, _ := a.upload(h.slug, guest); code != want {
+			t.Errorf("upload %d after the delete: got %d, want %d", i+1, code, want)
+		}
+	}
+
+	// Photos from before the counter worked are counted by the migration.
+	a.exec(t, "UPDATE guests SET photo_count = 0")
+	a.exec(t, "DELETE FROM schema_migrations WHERE filename > '005'")
+	if err := repository.RunMigrations(a.db); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := a.upload(h.slug, guest); code != 403 {
+		t.Errorf("upload after the migration: got %d, want 403", code)
 	}
 }

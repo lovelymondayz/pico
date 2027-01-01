@@ -279,8 +279,14 @@ func (gs *GuestService) GetByToken(ctx context.Context, eventID, token string) (
 	return gs.s.repo.Guests.GetByTokenHash(ctx, eventID, tokenHash)
 }
 
-func (gs *GuestService) IncrementPhotoCount(ctx context.Context, guestID string) error {
-	return gs.s.repo.Guests.IncrementPhotoCount(ctx, guestID)
+// ReservePhoto counts one more photo for the guest and returns false when limit is reached.
+func (gs *GuestService) ReservePhoto(ctx context.Context, guestID string, limit int) (bool, error) {
+	return gs.s.repo.Guests.ReservePhoto(ctx, guestID, limit)
+}
+
+// ReleasePhoto gives a reserved place back after a failed upload, also when the guest has left the page.
+func (gs *GuestService) ReleasePhoto(ctx context.Context, guestID string) error {
+	return gs.s.repo.Guests.DecrementPhotoCount(context.WithoutCancel(ctx), guestID)
 }
 
 func (gs *GuestService) GetPhotoCount(ctx context.Context, guestID string) (int, error) {
@@ -423,7 +429,7 @@ func (ps *PhotoService) GetByGuest(ctx context.Context, guestID string, limit, o
 
 func (ps *PhotoService) Delete(ctx context.Context, photoID, businessID string) error {
 	photo, err := ps.s.repo.Photos.GetByID(ctx, photoID)
-	if err != nil {
+	if err != nil || photo.Status != "active" {
 		return fmt.Errorf("photo not found")
 	}
 

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"pico/internal/config"
 	"pico/internal/model"
@@ -319,21 +320,14 @@ func (h *Handler) UploadPhoto(c *gin.Context) {
 
 	guest, err := h.services.Guest.GetByToken(c.Request.Context(), event.ID, guestToken)
 	if err != nil {
-		guest, guestToken, err = h.services.Guest.RegisterOrGet(c.Request.Context(), event.ID, "")
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to register guest"})
-			return
-		}
+		// Not a new guest: each made-up token would start again at zero photos.
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid guest token"})
+		return
 	}
 
 	eventPhotoCount, _ := h.services.Photo.CountByEvent(c.Request.Context(), event.ID)
 	if eventPhotoCount >= event.TotalPhotoLimit {
 		c.JSON(http.StatusForbidden, gin.H{"error": "event photo limit reached"})
-		return
-	}
-
-	if guest.PhotoCount >= event.GuestPhotoLimit {
-		c.JSON(http.StatusForbidden, gin.H{"error": fmt.Sprintf("you have reached your upload limit (%d/%d)", guest.PhotoCount, event.GuestPhotoLimit)})
 		return
 	}
 
@@ -365,8 +359,21 @@ func (h *Handler) UploadPhoto(c *gin.Context) {
 		contentType = "image/jpeg"
 	}
 
+	reserved, err := h.services.Guest.ReservePhoto(c.Request.Context(), guest.ID, event.GuestPhotoLimit)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check your upload limit"})
+		return
+	}
+	if !reserved {
+		c.JSON(http.StatusForbidden, gin.H{"error": fmt.Sprintf("You have added all %d of your photos.", event.GuestPhotoLimit)})
+		return
+	}
+
 	photo, err := h.services.Photo.UploadWithAlbum(c.Request.Context(), event.ID, guest.ID, fileBytes, header.Filename, contentType)
 	if err != nil {
+		if err := h.services.Guest.ReleasePhoto(c.Request.Context(), guest.ID); err != nil {
+			log.Printf("release photo of guest %s: %v", guest.ID, err)
+		}
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}

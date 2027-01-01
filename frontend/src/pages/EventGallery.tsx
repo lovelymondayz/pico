@@ -125,6 +125,12 @@ function Gallery({ event }: { event: PicoEvent }) {
         done++
       } catch (err) {
         failure = messageOf(err, 'The upload failed.')
+        // The server no longer knows this guest: ask for the name again.
+        if (err instanceof ApiError && err.status === 401) {
+          localStorage.removeItem(tokenKey)
+          setToken(null)
+          failure = 'Type your name again to go on.'
+        }
         break
       }
     }

@@ -481,9 +481,11 @@ func (r *GuestRepo) GetByTokenHash(ctx context.Context, eventID, tokenHash strin
 	return &guest, nil
 }
 
-func (r *GuestRepo) IncrementPhotoCount(ctx context.Context, guestID string) error {
-	_, err := r.db.pool.Exec(ctx, `UPDATE guests SET photo_count = photo_count + 1 WHERE id = $1`, guestID)
-	return err
+// ReservePhoto counts one more photo for the guest and returns false when limit is reached.
+// Check and count are one statement, so parallel uploads cannot pass the limit together.
+func (r *GuestRepo) ReservePhoto(ctx context.Context, guestID string, limit int) (bool, error) {
+	tag, err := r.db.pool.Exec(ctx, `UPDATE guests SET photo_count = photo_count + 1 WHERE id = $1 AND photo_count < $2`, guestID, limit)
+	return tag.RowsAffected() == 1, err
 }
 
 func (r *GuestRepo) DecrementPhotoCount(ctx context.Context, guestID string) error {

@@ -194,7 +194,7 @@ Upload a photo to an event (guest token required via header).
 
 **Errors:**
 - `400` — No photo provided, file too large, storage limit reached
-- `401` — Guest token required
+- `401` — Guest token missing or unknown
 - `403` — Event or guest photo limit reached, or the business of the event is suspended
 - `404` — Event not found
 - `413` — File exceeds max upload size
