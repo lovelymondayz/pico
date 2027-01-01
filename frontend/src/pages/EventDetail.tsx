@@ -15,7 +15,7 @@ export default function EventDetail() {
   const [zipping, setZipping] = useState(false)
   const addToast = useToastStore((s) => s.addToast)
   const navigate = useNavigate()
-  const sheet = usePhotos(event?.slug)
+  const sheet = usePhotos(event?.slug, '', event?.id)
 
   const load = useCallback(async () => {
     setError('')

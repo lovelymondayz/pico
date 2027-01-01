@@ -142,16 +142,24 @@ func (h *Handler) hostIsActive(c *gin.Context, event *model.Event) bool {
 
 // --- Public Event Routes ---
 
-func (h *Handler) GetEvent(c *gin.Context) {
-	slug := c.Param("slug")
-	event, err := h.services.Event.GetBySlug(c.Request.Context(), slug)
+// openEvent finds the event of a guest page. For a closed event guests get nothing any more; the owner
+// uses the business routes. It answers the request itself when it returns false.
+func (h *Handler) openEvent(c *gin.Context) (*model.Event, bool) {
+	event, err := h.services.Event.GetBySlug(c.Request.Context(), c.Param("slug"))
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "event not found"})
-		return
+		return nil, false
 	}
-
 	if event.Status != "active" {
 		c.JSON(http.StatusGone, gin.H{"error": "event is no longer active"})
+		return nil, false
+	}
+	return event, true
+}
+
+func (h *Handler) GetEvent(c *gin.Context) {
+	event, ok := h.openEvent(c)
+	if !ok {
 		return
 	}
 
@@ -163,15 +171,8 @@ type RegisterGuestRequest struct {
 }
 
 func (h *Handler) RegisterGuest(c *gin.Context) {
-	slug := c.Param("slug")
-	event, err := h.services.Event.GetBySlug(c.Request.Context(), slug)
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "event not found"})
-		return
-	}
-
-	if event.Status != "active" {
-		c.JSON(http.StatusGone, gin.H{"error": "event is no longer active"})
+	event, ok := h.openEvent(c)
+	if !ok {
 		return
 	}
 
@@ -195,10 +196,8 @@ func (h *Handler) RegisterGuest(c *gin.Context) {
 }
 
 func (h *Handler) ListPhotos(c *gin.Context) {
-	slug := c.Param("slug")
-	event, err := h.services.Event.GetBySlug(c.Request.Context(), slug)
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "event not found"})
+	event, ok := h.openEvent(c)
+	if !ok {
 		return
 	}
 
@@ -207,6 +206,7 @@ func (h *Handler) ListPhotos(c *gin.Context) {
 	keyword := c.DefaultQuery("search", "")
 
 	var photos []model.Photo
+	var err error
 	if keyword != "" {
 		photos, err = h.services.Photo.SearchByEvent(c.Request.Context(), event.ID, keyword, limit, offset)
 	} else {
@@ -228,10 +228,8 @@ func (h *Handler) ListPhotos(c *gin.Context) {
 }
 
 func (h *Handler) ListMyPhotos(c *gin.Context) {
-	slug := c.Param("slug")
-	event, err := h.services.Event.GetBySlug(c.Request.Context(), slug)
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "event not found"})
+	event, ok := h.openEvent(c)
+	if !ok {
 		return
 	}
 
@@ -268,10 +266,8 @@ func (h *Handler) ListMyPhotos(c *gin.Context) {
 }
 
 func (h *Handler) StreamPhotos(c *gin.Context) {
-	slug := c.Param("slug")
-	event, err := h.services.Event.GetBySlug(c.Request.Context(), slug)
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "event not found"})
+	event, ok := h.openEvent(c)
+	if !ok {
 		return
 	}
 
@@ -288,6 +284,10 @@ func (h *Handler) StreamPhotos(c *gin.Context) {
 		case <-c.Request.Context().Done():
 			return
 		case <-time.After(5 * time.Second):
+			// Stop when the event is closed while somebody watches.
+			if now, err := h.services.Event.GetByID(c.Request.Context(), event.ID); err != nil || now.Status != "active" {
+				return
+			}
 			photos, _ := h.services.Photo.GetByEvent(c.Request.Context(), event.ID, 1, 0)
 			if len(photos) > 0 && photos[0].ID != lastID {
 				lastID = photos[0].ID
@@ -299,15 +299,8 @@ func (h *Handler) StreamPhotos(c *gin.Context) {
 }
 
 func (h *Handler) UploadPhoto(c *gin.Context) {
-	slug := c.Param("slug")
-	event, err := h.services.Event.GetBySlug(c.Request.Context(), slug)
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "event not found"})
-		return
-	}
-
-	if event.Status != "active" {
-		c.JSON(http.StatusGone, gin.H{"error": "event is no longer active"})
+	event, ok := h.openEvent(c)
+	if !ok {
 		return
 	}
 
@@ -382,16 +375,12 @@ func (h *Handler) UploadPhoto(c *gin.Context) {
 }
 
 func (h *Handler) GetPhoto(c *gin.Context) {
-	slug := c.Param("slug")
-	id := c.Param("id")
-
-	event, err := h.services.Event.GetBySlug(c.Request.Context(), slug)
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "event not found"})
+	event, ok := h.openEvent(c)
+	if !ok {
 		return
 	}
 
-	photo, err := h.services.Photo.GetByID(c.Request.Context(), id)
+	photo, err := h.services.Photo.GetByID(c.Request.Context(), c.Param("id"))
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "photo not found"})
 		return
@@ -503,6 +492,11 @@ func (h *Handler) GetEventByUUID(c *gin.Context) {
 		return
 	}
 
+	if event.Status != "active" {
+		c.JSON(http.StatusGone, gin.H{"error": "event is no longer active"})
+		return
+	}
+
 	c.JSON(http.StatusOK, gin.H{"event": event})
 }
 
@@ -595,7 +589,7 @@ func (h *Handler) ListEventPhotos(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"photos": photos})
+	c.JSON(http.StatusOK, gin.H{"photos": photos, "total": event.PhotoCount})
 }
 
 func (h *Handler) DownloadPhotos(c *gin.Context) {

@@ -233,3 +233,39 @@ func TestSuspendedBusinessIsBlockedAndRestored(t *testing.T) {
 		t.Errorf("unknown business: got %d, want 404", code)
 	}
 }
+
+func TestClosedEventIsOnlyForItsOwner(t *testing.T) {
+	a := testApp(t)
+	h, other := a.host(t, "aa"), a.host(t, "bb")
+	guest := a.guest(t, h.slug)
+	code, res := a.upload(h.slug, guest)
+	if code != 201 {
+		t.Fatalf("upload: %d %v", code, res)
+	}
+	photo := res["photo"].(map[string]any)["id"].(string)
+
+	paths := []string{"", "/photos", "/photos?search=a", "/photos/mine?token=" + guest, "/photos/" + photo}
+	for _, path := range paths {
+		if code, res := a.call("GET", "/api/v1/e/"+h.slug+path, "", nil); code != 200 {
+			t.Errorf("open %q: got %d, want 200: %v", path, code, res)
+		}
+	}
+	if code, res := a.call("DELETE", "/api/v1/business/events/"+h.event, h.token, nil); code != 200 {
+		t.Fatalf("close: %d %v", code, res)
+	}
+	for _, path := range append(paths, "/photos/stream") {
+		if code, _ := a.call("GET", "/api/v1/e/"+h.slug+path, "", nil); code != 410 {
+			t.Errorf("closed %q: got %d, want 410", path, code)
+		}
+	}
+	if code, _ := a.call("GET", "/api/v1/events/"+h.event, "", nil); code != 410 {
+		t.Errorf("closed, by id: got %d, want 410", code)
+	}
+	code, res = a.call("GET", "/api/v1/business/events/"+h.event+"/photos", h.token, nil)
+	if code != 200 || res["total"] != 1.0 || len(res["photos"].([]any)) != 1 {
+		t.Errorf("owner: %d %v, want the photo", code, res)
+	}
+	if code, _ := a.call("GET", "/api/v1/business/events/"+h.event+"/photos", other.token, nil); code != 403 {
+		t.Errorf("another owner: got %d, want 403", code)
+	}
+}

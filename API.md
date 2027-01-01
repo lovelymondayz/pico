@@ -147,6 +147,9 @@ Close an event (auth required).
 
 ## Guest Endpoints
 
+When the owner closes an event, every endpoint in this section answers `410`. The owner still sees the photos through
+`GET /api/v1/business/events/:id/photos` (`photos` and `total`) and can download them.
+
 ### POST /api/v1/e/:slug/guest
 Register as a guest for an event.
 

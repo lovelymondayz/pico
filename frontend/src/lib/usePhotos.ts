@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { listPhotos, searchPhotos, type Photo } from '../services/api'
+import { listEventPhotos, listPhotos, searchPhotos, type Photo } from '../services/api'
 import { messageOf } from './format'
 
 const PAGE = 60
 
-/** The photos of one event, newest first, page by page, optionally filtered by a search text. */
-export function usePhotos(slug: string | undefined, search = '') {
+/**
+ * The photos of one event, newest first, page by page, optionally filtered by a search text.
+ * With `ownEventId` they come from the owner's route, which also works for a closed event.
+ */
+export function usePhotos(slug: string | undefined, search = '', ownEventId = '') {
   const [photos, setPhotos] = useState<Photo[]>([])
   const [total, setTotal] = useState(0)
   const [hasMore, setHasMore] = useState(false)
@@ -20,7 +23,11 @@ export function usePhotos(slug: string | undefined, search = '') {
       const current = ++request.current
       setLoading(true)
       try {
-        const res = search ? await searchPhotos(slug, search, PAGE, offset) : await listPhotos(slug, PAGE, offset)
+        const res = ownEventId
+          ? await listEventPhotos(ownEventId, PAGE, offset)
+          : search
+            ? await searchPhotos(slug, search, PAGE, offset)
+            : await listPhotos(slug, PAGE, offset)
         // A slower answer to an older search must not replace a newer one.
         if (current !== request.current) return
         const page: Photo[] = res.photos || []
@@ -45,7 +52,7 @@ export function usePhotos(slug: string | undefined, search = '') {
         if (current === request.current) setLoading(false)
       }
     },
-    [slug, search],
+    [slug, search, ownEventId],
   )
 
   useEffect(() => {

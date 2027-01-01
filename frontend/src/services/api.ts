@@ -145,6 +145,14 @@ export async function getBusinessEvents() {
   return handleRes(res)
 }
 
+/** The photos of an own event, also after it is closed. */
+export async function listEventPhotos(id: string, limit: number, offset: number) {
+  const res = await fetch(`${API_BASE}/business/events/${id}/photos?limit=${limit}&offset=${offset}`, {
+    headers: { ...authHeaders() },
+  })
+  return handleRes(res)
+}
+
 export async function createEvent(data: {
   name: string
   description?: string
