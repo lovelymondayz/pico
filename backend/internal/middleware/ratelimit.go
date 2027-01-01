@@ -10,10 +10,11 @@ import (
 )
 
 type visitor struct {
-	lastSeen time.Time
-	count    int
+	start time.Time
+	count int
 }
 
+// RateLimiter allows limit requests per address in a fixed window. Refused requests do not extend it.
 type RateLimiter struct {
 	visitors map[string]*visitor
 	mu       sync.Mutex
@@ -36,7 +37,7 @@ func (rl *RateLimiter) cleanup() {
 		time.Sleep(rl.window)
 		rl.mu.Lock()
 		for ip, v := range rl.visitors {
-			if time.Since(v.lastSeen) > rl.window {
+			if time.Since(v.start) >= rl.window {
 				delete(rl.visitors, ip)
 			}
 		}
@@ -51,34 +52,25 @@ func (rl *RateLimiter) Limit() gin.HandlerFunc {
 			ip, _, _ = net.SplitHostPort(c.Request.RemoteAddr)
 		}
 
-		rl.mu.Lock()
-		v, exists := rl.visitors[ip]
-		if !exists {
-			rl.visitors[ip] = &visitor{lastSeen: time.Now(), count: 1}
-			rl.mu.Unlock()
-			c.Next()
-			return
-		}
-
-		if time.Since(v.lastSeen) > rl.window {
-			v.count = 1
-			v.lastSeen = time.Now()
-			rl.mu.Unlock()
-			c.Next()
-			return
-		}
-
-		v.count++
-		if v.count > rl.limit {
-			rl.mu.Unlock()
+		if !rl.allow(ip) {
 			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
-				"error": "rate limit exceeded, please slow down",
+				"error": "Too many attempts. Wait a minute and try again.",
 			})
 			return
 		}
-
-		v.lastSeen = time.Now()
-		rl.mu.Unlock()
 		c.Next()
 	}
+}
+
+func (rl *RateLimiter) allow(ip string) bool {
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+
+	v, exists := rl.visitors[ip]
+	if !exists || time.Since(v.start) >= rl.window {
+		rl.visitors[ip] = &visitor{start: time.Now(), count: 1}
+		return true
+	}
+	v.count++
+	return v.count <= rl.limit
 }

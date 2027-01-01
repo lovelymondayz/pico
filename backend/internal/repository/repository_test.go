@@ -3,17 +3,20 @@ package repository
 import (
 	"context"
 	"fmt"
+	"os"
 	"testing"
 
 	"pico/internal/model"
 )
 
-// Integration tests require a running PostgreSQL instance
-// Run with: go test -tags=integration ./...
-
+// getTestDB needs a throwaway PostgreSQL: TEST_DB_PORT on 127.0.0.1, user postgres, password test, database pico.
+// It deletes all rows. The server tests use the same database, so run all tests with: go test -p 1 ./...
 func getTestDB(t *testing.T) *DB {
 	t.Helper()
-	databaseURL := "postgres://pico:testpass@localhost:5432/pico_test?sslmode=disable"
+	if os.Getenv("TEST_DB_PORT") == "" {
+		t.Skip("TEST_DB_PORT not set")
+	}
+	databaseURL := "postgres://postgres:test@127.0.0.1:" + os.Getenv("TEST_DB_PORT") + "/pico?sslmode=disable"
 
 	db, err := NewDB(databaseURL)
 	if err != nil {
@@ -44,10 +47,6 @@ func cleanupDB(t *testing.T, db *DB) {
 }
 
 func TestUserRepo_Create(t *testing.T) {
-	if testing.Short() {
-		t.Skip("Skipping integration test")
-	}
-
 	db := getTestDB(t)
 	defer db.Close()
 	cleanupDB(t, db)
@@ -68,10 +67,6 @@ func TestUserRepo_Create(t *testing.T) {
 }
 
 func TestUserRepo_GetByEmail(t *testing.T) {
-	if testing.Short() {
-		t.Skip("Skipping integration test")
-	}
-
 	db := getTestDB(t)
 	defer db.Close()
 	cleanupDB(t, db)
@@ -99,10 +94,6 @@ func TestUserRepo_GetByEmail(t *testing.T) {
 }
 
 func TestUserRepo_GetAll_EmptySlice(t *testing.T) {
-	if testing.Short() {
-		t.Skip("Skipping integration test")
-	}
-
 	db := getTestDB(t)
 	defer db.Close()
 	cleanupDB(t, db)
@@ -123,10 +114,6 @@ func TestUserRepo_GetAll_EmptySlice(t *testing.T) {
 }
 
 func TestPlanRepo_Create(t *testing.T) {
-	if testing.Short() {
-		t.Skip("Skipping integration test")
-	}
-
 	db := getTestDB(t)
 	defer db.Close()
 	cleanupDB(t, db)
@@ -157,10 +144,6 @@ func TestPlanRepo_Create(t *testing.T) {
 }
 
 func TestEventRepo_Create(t *testing.T) {
-	if testing.Short() {
-		t.Skip("Skipping integration test")
-	}
-
 	db := getTestDB(t)
 	defer db.Close()
 	cleanupDB(t, db)
@@ -204,10 +187,6 @@ func TestEventRepo_Create(t *testing.T) {
 }
 
 func TestPhotoRepo_CreateAndUpdate(t *testing.T) {
-	if testing.Short() {
-		t.Skip("Skipping integration test")
-	}
-
 	db := getTestDB(t)
 	defer db.Close()
 	cleanupDB(t, db)
@@ -290,10 +269,6 @@ func TestPhotoRepo_CreateAndUpdate(t *testing.T) {
 }
 
 func TestGuestRepo_CountGuestsByBusiness(t *testing.T) {
-	if testing.Short() {
-		t.Skip("Skipping integration test")
-	}
-
 	db := getTestDB(t)
 	defer db.Close()
 	cleanupDB(t, db)

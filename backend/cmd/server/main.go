@@ -51,12 +51,22 @@ func main() {
 	qrGen := util.NewQRGenerator()
 	services := service.NewServices(repos, store, imageProc, qrGen, cfg)
 
-	// Initialize handlers
+	log.Printf("Pico server starting on :%s", cfg.Port)
+	runServer(&http.Server{Addr: ":" + cfg.Port, Handler: newRouter(cfg, services)})
+}
+
+// trustedProxies are the private networks nginx and the tunnel connect from. Only their
+// X-Forwarded-For entries count, so a client cannot choose its own address and dodge the rate limits.
+var trustedProxies = []string{"127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"}
+
+func newRouter(cfg *config.Config, services *service.Services) *gin.Engine {
 	h := handler.New(services, cfg)
 
-	// Setup router
 	router := gin.Default()
 	gin.SetMode(gin.ReleaseMode)
+	if err := router.SetTrustedProxies(trustedProxies); err != nil {
+		log.Fatalf("trusted proxies: %v", err)
+	}
 
 	// CORS
 	corsOrigins := strings.Split(cfg.CORSOrigins, ",")
@@ -70,7 +80,7 @@ func main() {
 
 	// Rate limiting
 	rateLimit := middleware.NewRateLimiter(cfg.RateLimitRequests, cfg.RateLimitWindow)
-	authRateLimit := middleware.NewRateLimiter(5, 60)
+	authRateLimit := middleware.NewRateLimiter(5, time.Minute)
 
 	// Health check
 	router.GET("/health", func(c *gin.Context) {
@@ -131,8 +141,7 @@ func main() {
 		admin.PUT("/businesses/:id/suspend", h.SuspendBusiness)
 	}
 
-	log.Printf("Pico server starting on :%s", cfg.Port)
-	runServer(&http.Server{Addr: ":" + cfg.Port, Handler: router})
+	return router
 }
 
 // runServer serves until SIGINT/SIGTERM, then shuts down with a 10s timeout.
