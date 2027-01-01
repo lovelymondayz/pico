@@ -114,13 +114,10 @@ IMMICH_ALBUM_ID=your-album-id
 - **Cloud backup** — Photos stored in your Immich instance
 - **External access** — Share Immich links directly
 
-## Default Credentials
+## First Admin
 
-| Role | Email | Password |
-|------|-------|----------|
-| Admin | admin@pico.app | admin123 |
-
-**⚠️ Change the admin password in production!**
+There are no default credentials. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` before the first start. They are
+used only while there is no admin with a working password, so a later change of the password is kept.
 
 ## API Endpoints
 
@@ -147,6 +144,7 @@ IMMICH_ALBUM_ID=your-album-id
 | Variable | Default | Description |
 |----------|---------|-------------|
 | PORT | 8082 | Backend port |
+| ADMIN_EMAIL, ADMIN_PASSWORD | - | First admin, see above |
 | DATABASE_URL | postgres://pico:***@postgres:5432/pico | DB connection |
 | JWT_SECRET | pico-secret-change-in-production | JWT signing key |
 | STORAGE_PATH | /data/photos | Photo storage path (local fallback) |

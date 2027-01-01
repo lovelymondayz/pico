@@ -151,6 +151,27 @@ func (r *UserRepo) GetByID(ctx context.Context, id string) (*model.User, error) 
 	return &user, nil
 }
 
+// HasUsableAdmin ignores the seeded admin that migration 004 disabled.
+func (r *UserRepo) HasUsableAdmin(ctx context.Context) (bool, error) {
+	var ok bool
+	err := r.db.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE role = 'admin' AND password_hash <> '!')`).Scan(&ok)
+	return ok, err
+}
+
+// CreateAdmin adds an admin, or gives the disabled seed admin with this email a password.
+// It returns pgx.ErrNoRows when the email belongs to any other account.
+func (r *UserRepo) CreateAdmin(ctx context.Context, email, passwordHash string) error {
+	tag, err := r.db.pool.Exec(ctx, `
+		INSERT INTO users (email, password_hash, name, role) VALUES ($1, $2, 'Platform Admin', 'admin')
+		ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash
+		WHERE users.role = 'admin' AND users.password_hash = '!'
+	`, email, passwordHash)
+	if err == nil && tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
+	return err
+}
+
 // BusinessRepo operations
 type BusinessRepo struct{ db *DB }
 

@@ -34,6 +34,8 @@ services:
       PORT: 8082
       DATABASE_URL: postgres://pico:${DB_PASSWORD}@pico-postgres:5432/pico?sslmode=disable
       JWT_SECRET: ${JWT_SECRET}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       STORAGE_PATH: /data/photos
       MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-5242880}
       IMAGE_MAX_WIDTH: ${IMAGE_MAX_WIDTH:-1200}

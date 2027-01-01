@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"pico/internal/auth"
 	"pico/internal/config"
@@ -467,6 +468,26 @@ func (ps *PhotoService) GenerateQR(ctx context.Context, url string, size int) ([
 // AdminService
 type AdminService struct {
 	s *Services
+}
+
+// EnsureAdmin creates the first admin. It does nothing when a usable admin exists,
+// so a later password change is never overwritten.
+func (as *AdminService) EnsureAdmin(ctx context.Context, email, password string) error {
+	ok, err := as.s.repo.Users.HasUsableAdmin(ctx)
+	if err != nil || ok {
+		return err
+	}
+	if email == "" || password == "" {
+		return errors.New("there is no admin account; set ADMIN_EMAIL and ADMIN_PASSWORD and restart")
+	}
+	hash, err := as.s.Auth.HashPassword(password)
+	if err != nil {
+		return err
+	}
+	if err := as.s.repo.Users.CreateAdmin(ctx, email, hash); err != nil {
+		return fmt.Errorf("creating admin (is ADMIN_EMAIL used by another account?): %w", err)
+	}
+	return nil
 }
 
 func (as *AdminService) ListAllUsers(ctx context.Context, limit, offset int) ([]model.User, error) {

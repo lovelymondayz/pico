@@ -51,6 +51,10 @@ func main() {
 	qrGen := util.NewQRGenerator()
 	services := service.NewServices(repos, store, imageProc, qrGen, cfg)
 
+	if err := services.Admin.EnsureAdmin(context.Background(), os.Getenv("ADMIN_EMAIL"), os.Getenv("ADMIN_PASSWORD")); err != nil {
+		log.Printf("Admin setup: %v", err)
+	}
+
 	log.Printf("Pico server starting on :%s", cfg.Port)
 	runServer(&http.Server{Addr: ":" + cfg.Port, Handler: newRouter(cfg, services)})
 }

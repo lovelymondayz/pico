@@ -269,3 +269,69 @@ func TestClosedEventIsOnlyForItsOwner(t *testing.T) {
 		t.Errorf("another owner: got %d, want 403", code)
 	}
 }
+
+const seedAdmin = "admin@pico.app"
+
+func (a *app) canLogIn(email, password string) bool {
+	code, _ := a.call("POST", "/api/v1/auth/login", "", gin.H{"email": email, "password": password})
+	return code == 200
+}
+
+func TestNewInstallHasNoKnownAdminPassword(t *testing.T) {
+	a := testApp(t)
+	var disabled bool
+	if err := a.db.Pool().QueryRow(t.Context(), "SELECT password_hash = '!' FROM users WHERE email = $1", seedAdmin).Scan(&disabled); err != nil || !disabled {
+		t.Errorf("the seeded admin still has the public hash (%v)", err)
+	}
+	for _, password := range []string{"admin123", "password", "!", ""} {
+		if a.canLogIn(seedAdmin, password) {
+			t.Errorf("the seeded admin can sign in with %q", password)
+		}
+	}
+	ensure := func(email, password string) error { return a.services.Admin.EnsureAdmin(t.Context(), email, password) }
+	if ensure("", "") == nil {
+		t.Error("no warning without an admin")
+	}
+	a.host(t, "aa")
+	if ensure("aa@example.com", "first-password") == nil {
+		t.Error("a business account was turned into the admin")
+	}
+	for _, password := range []string{"first-password", "second-password"} {
+		if err := ensure(seedAdmin, password); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !a.canLogIn(seedAdmin, "first-password") || a.canLogIn(seedAdmin, "second-password") {
+		t.Error("want the first password, kept on the next start")
+	}
+}
+
+func TestFirstAdminWithAnotherEmail(t *testing.T) {
+	a := testApp(t)
+	if err := a.services.Admin.EnsureAdmin(t.Context(), "root@example.com", "first-password"); err != nil {
+		t.Fatal(err)
+	}
+	if !a.canLogIn("root@example.com", "first-password") || a.canLogIn(seedAdmin, "first-password") {
+		t.Error("want only root@example.com to sign in")
+	}
+}
+
+// An existing database has 001 and 002 applied.
+func TestMigrationsKeepAChangedAdminPassword(t *testing.T) {
+	a := testApp(t)
+	hash, err := a.services.Auth.HashPassword("changed-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.exec(t, "DELETE FROM schema_migrations WHERE filename > '003'")
+	a.exec(t, "UPDATE users SET password_hash = $1 WHERE email = $2", hash, seedAdmin)
+	if err := repository.RunMigrations(a.db); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.services.Admin.EnsureAdmin(t.Context(), seedAdmin, "from-environment"); err != nil {
+		t.Fatal(err)
+	}
+	if !a.canLogIn(seedAdmin, "changed-password") || a.canLogIn(seedAdmin, "from-environment") {
+		t.Error("the changed password was replaced")
+	}
+}

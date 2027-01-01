@@ -196,15 +196,6 @@
 
 ---
 
-## 🔑 Test Credentials
-
-| Role | Email | Password |
-|------|-------|----------|
-| Admin | admin@pico.app | admin123 |
-| Business | dummy@pico.app | dummy123 |
-
----
-
 ## 📁 Key Files
 
 | File | Purpose |
