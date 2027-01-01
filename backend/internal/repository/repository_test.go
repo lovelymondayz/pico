@@ -14,25 +14,25 @@ import (
 func getTestDB(t *testing.T) *DB {
 	t.Helper()
 	databaseURL := "postgres://pico:testpass@localhost:5432/pico_test?sslmode=disable"
-	
+
 	db, err := NewDB(databaseURL)
 	if err != nil {
 		t.Fatalf("Failed to connect to database: %v", err)
 	}
-	
+
 	// Run migrations
 	err = RunMigrations(db)
 	if err != nil {
 		t.Fatalf("Failed to run migrations: %v", err)
 	}
-	
+
 	return db
 }
 
 func cleanupDB(t *testing.T, db *DB) {
 	t.Helper()
 	ctx := context.Background()
-	
+
 	// Clean all tables
 	_, _ = db.Pool().Exec(ctx, "DELETE FROM photos")
 	_, _ = db.Pool().Exec(ctx, "DELETE FROM guests")
@@ -47,14 +47,14 @@ func TestUserRepo_Create(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test")
 	}
-	
+
 	db := getTestDB(t)
 	defer db.Close()
 	cleanupDB(t, db)
-	
+
 	repo := UserRepo{db: db}
 	ctx := context.Background()
-	
+
 	user, err := repo.Create(ctx, "test@example.com", "hashtest", "Test User", "business")
 	if err != nil {
 		t.Fatalf("Create failed: %v", err)
@@ -71,19 +71,19 @@ func TestUserRepo_GetByEmail(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test")
 	}
-	
+
 	db := getTestDB(t)
 	defer db.Close()
 	cleanupDB(t, db)
-	
+
 	repo := UserRepo{db: db}
 	ctx := context.Background()
-	
+
 	_, err := repo.Create(ctx, "find@example.com", "hashtest", "Find Me", "business")
 	if err != nil {
 		t.Fatalf("Create failed: %v", err)
 	}
-	
+
 	user, err := repo.GetByEmail(ctx, "find@example.com")
 	if err != nil {
 		t.Fatalf("GetByEmail failed: %v", err)
@@ -91,7 +91,7 @@ func TestUserRepo_GetByEmail(t *testing.T) {
 	if user.Email != "find@example.com" {
 		t.Errorf("Expected email find@example.com, got %s", user.Email)
 	}
-	
+
 	_, err = repo.GetByEmail(ctx, "nonexistent@example.com")
 	if err == nil {
 		t.Error("Expected error for non-existent email")
@@ -102,14 +102,14 @@ func TestUserRepo_GetAll_EmptySlice(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test")
 	}
-	
+
 	db := getTestDB(t)
 	defer db.Close()
 	cleanupDB(t, db)
-	
+
 	repo := UserRepo{db: db}
 	ctx := context.Background()
-	
+
 	users, err := repo.GetAll(ctx, 10, 0)
 	if err != nil {
 		t.Fatalf("GetAll failed: %v", err)
@@ -126,14 +126,14 @@ func TestPlanRepo_Create(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test")
 	}
-	
+
 	db := getTestDB(t)
 	defer db.Close()
 	cleanupDB(t, db)
-	
+
 	repo := PlanRepo{db: db}
 	ctx := context.Background()
-	
+
 	plan := &model.Plan{
 		Name:           "Test Plan",
 		MaxPhotos:      100,
@@ -143,7 +143,7 @@ func TestPlanRepo_Create(t *testing.T) {
 		Price:          9.99,
 		FeaturesJSON:   `{"test": true}`,
 	}
-	
+
 	created, err := repo.Create(ctx, plan)
 	if err != nil {
 		t.Fatalf("Create failed: %v", err)
@@ -160,26 +160,26 @@ func TestEventRepo_Create(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test")
 	}
-	
+
 	db := getTestDB(t)
 	defer db.Close()
 	cleanupDB(t, db)
-	
+
 	userRepo := UserRepo{db: db}
 	bizRepo := BusinessRepo{db: db}
 	eventRepo := EventRepo{db: db}
 	ctx := context.Background()
-	
+
 	user, err := userRepo.Create(ctx, "owner@example.com", "hash", "Owner", "business")
 	if err != nil {
 		t.Fatalf("User create failed: %v", err)
 	}
-	
+
 	biz, err := bizRepo.Create(ctx, user.ID, "Test Biz", "test-biz")
 	if err != nil {
 		t.Fatalf("Business create failed: %v", err)
 	}
-	
+
 	event := &model.Event{
 		BusinessID:      biz.ID,
 		Name:            "Test Event",
@@ -190,7 +190,7 @@ func TestEventRepo_Create(t *testing.T) {
 		GuestPhotoLimit: 10,
 		AllowDownloads:  true,
 	}
-	
+
 	created, err := eventRepo.Create(ctx, event)
 	if err != nil {
 		t.Fatalf("Event create failed: %v", err)
@@ -207,28 +207,28 @@ func TestPhotoRepo_CreateAndUpdate(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test")
 	}
-	
+
 	db := getTestDB(t)
 	defer db.Close()
 	cleanupDB(t, db)
-	
+
 	userRepo := UserRepo{db: db}
 	bizRepo := BusinessRepo{db: db}
 	eventRepo := EventRepo{db: db}
 	guestRepo := GuestRepo{db: db}
 	photoRepo := PhotoRepo{db: db}
 	ctx := context.Background()
-	
+
 	user, err := userRepo.Create(ctx, "photo@example.com", "hash", "Photo Owner", "business")
 	if err != nil {
 		t.Fatalf("User create failed: %v", err)
 	}
-	
+
 	biz, err := bizRepo.Create(ctx, user.ID, "Photo Biz", "photo-biz")
 	if err != nil {
 		t.Fatalf("Business create failed: %v", err)
 	}
-	
+
 	event, err := eventRepo.Create(ctx, &model.Event{
 		BusinessID:      biz.ID,
 		Name:            "Photo Event",
@@ -240,7 +240,7 @@ func TestPhotoRepo_CreateAndUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Event create failed: %v", err)
 	}
-	
+
 	guest, err := guestRepo.Create(ctx, &model.Guest{
 		EventID:    event.ID,
 		GuestToken: "testhash",
@@ -249,7 +249,7 @@ func TestPhotoRepo_CreateAndUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Guest create failed: %v", err)
 	}
-	
+
 	photo := &model.Photo{
 		EventID:          event.ID,
 		GuestID:          guest.ID,
@@ -264,7 +264,7 @@ func TestPhotoRepo_CreateAndUpdate(t *testing.T) {
 		Height:           100,
 		Status:           "active",
 	}
-	
+
 	created, err := photoRepo.Create(ctx, photo)
 	if err != nil {
 		t.Fatalf("Photo create failed: %v", err)
@@ -272,14 +272,14 @@ func TestPhotoRepo_CreateAndUpdate(t *testing.T) {
 	if created.ID == "" {
 		t.Error("Expected non-empty photo ID")
 	}
-	
+
 	// Test update
 	created.StoragePath = "updated/path.jpg"
 	err = photoRepo.Update(ctx, created)
 	if err != nil {
 		t.Fatalf("Photo update failed: %v", err)
 	}
-	
+
 	updated, err := photoRepo.GetByID(ctx, created.ID)
 	if err != nil {
 		t.Fatalf("Photo get failed: %v", err)
@@ -293,18 +293,18 @@ func TestGuestRepo_CountGuestsByBusiness(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test")
 	}
-	
+
 	db := getTestDB(t)
 	defer db.Close()
 	cleanupDB(t, db)
-	
+
 	repo := GuestRepo{db: db}
 	ctx := context.Background()
-	
+
 	userRepo := UserRepo{db: db}
 	bizRepo := BusinessRepo{db: db}
 	eventRepo := EventRepo{db: db}
-	
+
 	user, _ := userRepo.Create(ctx, "count@example.com", "hash", "Counter", "business")
 	biz, _ := bizRepo.Create(ctx, user.ID, "Count Biz", "count-biz")
 	event, _ := eventRepo.Create(ctx, &model.Event{
@@ -315,7 +315,7 @@ func TestGuestRepo_CountGuestsByBusiness(t *testing.T) {
 		TotalPhotoLimit: 100,
 		GuestPhotoLimit: 10,
 	})
-	
+
 	// Create multiple guests
 	for i := 0; i < 5; i++ {
 		_, err := repo.Create(ctx, &model.Guest{
@@ -327,7 +327,7 @@ func TestGuestRepo_CountGuestsByBusiness(t *testing.T) {
 			t.Fatalf("Guest create failed: %v", err)
 		}
 	}
-	
+
 	count, err := repo.CountGuestsByBusiness(ctx, biz.ID)
 	if err != nil {
 		t.Fatalf("CountGuestsByBusiness failed: %v", err)

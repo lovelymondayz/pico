@@ -23,15 +23,15 @@ type Business struct {
 
 // Plan represents a subscription plan
 type Plan struct {
-	ID              string    `json:"id"`
-	Name            string    `json:"name"`
-	MaxPhotos       int       `json:"max_photos"`
-	MaxEvents       int       `json:"max_events"`
-	PhotosPerGuest  int       `json:"photos_per_guest"`
-	MaxStorageMB    int       `json:"max_storage_mb"`
-	Price           float64   `json:"price"`
-	FeaturesJSON    string    `json:"features_json,omitempty"`
-	CreatedAt       time.Time `json:"created_at"`
+	ID             string    `json:"id"`
+	Name           string    `json:"name"`
+	MaxPhotos      int       `json:"max_photos"`
+	MaxEvents      int       `json:"max_events"`
+	PhotosPerGuest int       `json:"photos_per_guest"`
+	MaxStorageMB   int       `json:"max_storage_mb"`
+	Price          float64   `json:"price"`
+	FeaturesJSON   string    `json:"features_json,omitempty"`
+	CreatedAt      time.Time `json:"created_at"`
 }
 
 // Subscription tracks which plan a business is using
@@ -101,13 +101,13 @@ type PhotoEvent struct {
 
 // DashboardStats for business dashboard
 type DashboardStats struct {
-	TotalEvents      int               `json:"total_events"`
-	ActiveEvents     int               `json:"active_events"`
-	TotalPhotos      int               `json:"total_photos"`
-	RemainingPhotos  int               `json:"remaining_photos"`
-	StorageUsedMB    float64           `json:"storage_used_mb"`
-	TotalGuests      int               `json:"total_guests"`
-	PhotosPerEvent   []EventPhotoCount `json:"photos_per_event"`
+	TotalEvents     int               `json:"total_events"`
+	ActiveEvents    int               `json:"active_events"`
+	TotalPhotos     int               `json:"total_photos"`
+	RemainingPhotos int               `json:"remaining_photos"`
+	StorageUsedMB   float64           `json:"storage_used_mb"`
+	TotalGuests     int               `json:"total_guests"`
+	PhotosPerEvent  []EventPhotoCount `json:"photos_per_event"`
 }
 
 type EventPhotoCount struct {
@@ -119,13 +119,13 @@ type EventPhotoCount struct {
 
 // AdminStats for admin dashboard
 type AdminStats struct {
-	TotalBusinesses int             `json:"total_businesses"`
-	TotalEvents     int             `json:"total_events"`
-	TotalPhotos     int             `json:"total_photos"`
-	TotalStorageMB  float64         `json:"total_storage_mb"`
-	ActivePlans     int             `json:"active_plans"`
-	RecentUploads   []UploadTrend   `json:"recent_uploads,omitempty"`
-	TopEvents       []EventSummary  `json:"top_events,omitempty"`
+	TotalBusinesses int            `json:"total_businesses"`
+	TotalEvents     int            `json:"total_events"`
+	TotalPhotos     int            `json:"total_photos"`
+	TotalStorageMB  float64        `json:"total_storage_mb"`
+	ActivePlans     int            `json:"active_plans"`
+	RecentUploads   []UploadTrend  `json:"recent_uploads,omitempty"`
+	TopEvents       []EventSummary `json:"top_events,omitempty"`
 }
 
 type UploadTrend struct {

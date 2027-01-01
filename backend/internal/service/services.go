@@ -287,7 +287,7 @@ func (ps *PhotoService) Upload(ctx context.Context, eventID, guestID string, fil
 	if err != nil {
 		return nil, fmt.Errorf("event not found")
 	}
-	
+
 	business, err := ps.s.repo.Businesses.GetByID(ctx, event.BusinessID)
 	if err == nil {
 		sub, err := ps.s.repo.Subscriptions.GetByBusinessID(ctx, business.ID)
