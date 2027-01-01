@@ -18,6 +18,7 @@ interface Business {
   id: string
   name: string
   slug: string
+  suspended: boolean
   created_at: string
 }
 
@@ -96,8 +97,9 @@ export default function Admin() {
   }
 
   const setSuspended = async (b: Business, suspended: boolean) => {
-    if (suspended && !confirm(`Suspend the subscription of ${b.name}?`)) return
-    await run(() => suspendBusiness(b.id, suspended), `${b.name} ${suspended ? 'suspended' : 'reactivated'}`)
+    if (suspended && !confirm(`Suspend ${b.name}? They can no longer sign in, and guests can no longer add photos to their events.`)) return
+    const ok = await run(() => suspendBusiness(b.id, suspended), `${b.name} ${suspended ? 'suspended' : 'reactivated'}`)
+    if (ok) setBusinesses((all) => all.map((x) => (x.id === b.id ? { ...x, suspended } : x)))
   }
 
   if (loading) return <Loading what="the admin data" />
@@ -144,17 +146,12 @@ export default function Admin() {
                 <p className="break-words font-semibold">{b.name}</p>
                 <p className="break-all text-sm text-text-muted">
                   {b.slug}, since {day(b.created_at)}
+                  {b.suspended && ', suspended'}
                 </p>
               </div>
-              {/* The API does not return the current state, so both actions stay available. */}
-              <div className="flex gap-2">
-                <button onClick={() => setSuspended(b, false)} className="btn-outline flex-1">
-                  Reactivate
-                </button>
-                <button onClick={() => setSuspended(b, true)} className="btn-danger flex-1">
-                  Suspend
-                </button>
-              </div>
+              <button onClick={() => setSuspended(b, !b.suspended)} className={b.suspended ? 'btn-outline' : 'btn-danger'}>
+                {b.suspended ? 'Reactivate' : 'Suspend'}
+              </button>
             </li>
           ))}
           {businesses.length === 0 && <li className="p-4 text-text-muted">No businesses yet.</li>}

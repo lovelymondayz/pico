@@ -65,6 +65,7 @@ Authenticate and receive JWT token.
 
 **Errors:**
 - `401` — Invalid credentials
+- `403` — The account is suspended (correct password only; admins can always sign in)
 - `429` — Rate limit exceeded
 
 ---
@@ -191,7 +192,7 @@ Upload a photo to an event (guest token required via header).
 **Errors:**
 - `400` — No photo provided, file too large, storage limit reached
 - `401` — Guest token required
-- `403` — Event or guest photo limit reached
+- `403` — Event or guest photo limit reached, or the business of the event is suspended
 - `404` — Event not found
 - `413` — File exceeds max upload size
 
@@ -301,6 +302,23 @@ Delete a user.
 ```json
 { "message": "user deleted" }
 ```
+
+---
+
+### PUT /api/v1/admin/businesses/:id/suspend
+Suspend a business or lift the suspension.
+
+**Request:**
+```json
+{ "suspended": true }
+```
+
+While suspended, the owner cannot sign in, every `/api/v1/business` endpoint answers `403` (also with an older token),
+and guests can look at the gallery of an open event but not join or upload. `suspended: false` restores everything.
+`GET /api/v1/admin/businesses` returns the current state in `suspended`.
+
+**Errors:**
+- `404` — Business not found
 
 ---
 

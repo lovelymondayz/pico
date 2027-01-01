@@ -3,6 +3,7 @@ package handler
 import (
 	"archive/zip"
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v4"
 )
 
 type Handler struct {
@@ -86,6 +88,11 @@ func (h *Handler) Login(c *gin.Context) {
 		return
 	}
 
+	// An admin always gets in, also with a suspended business, to be able to lift the suspension.
+	if user.Role != "admin" && !h.accountIsActive(c, user.ID) {
+		return
+	}
+
 	token, err := h.services.Auth.GenerateToken(user)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to generate token"})
@@ -96,6 +103,41 @@ func (h *Handler) Login(c *gin.Context) {
 		"token": token,
 		"user":  user,
 	})
+}
+
+// RequireActiveAccount refuses a suspended business, also with a token from before the suspension.
+func (h *Handler) RequireActiveAccount(c *gin.Context) {
+	if !h.accountIsActive(c, c.GetString("userID")) {
+		c.Abort()
+	}
+}
+
+// accountIsActive answers the request itself when it returns false.
+func (h *Handler) accountIsActive(c *gin.Context, userID string) bool {
+	suspended, err := h.services.Business.IsUserSuspended(c.Request.Context(), userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check the account"})
+		return false
+	}
+	if suspended {
+		c.JSON(http.StatusForbidden, gin.H{"error": "This account is suspended. Contact the Pico administrator."})
+		return false
+	}
+	return true
+}
+
+// hostIsActive answers the request itself when it returns false.
+func (h *Handler) hostIsActive(c *gin.Context, event *model.Event) bool {
+	suspended, err := h.services.Business.IsSuspended(c.Request.Context(), event.BusinessID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to check the event"})
+		return false
+	}
+	if suspended {
+		c.JSON(http.StatusForbidden, gin.H{"error": "This event is paused, so photos cannot be added. Ask the host."})
+		return false
+	}
+	return true
 }
 
 // --- Public Event Routes ---
@@ -130,6 +172,10 @@ func (h *Handler) RegisterGuest(c *gin.Context) {
 
 	if event.Status != "active" {
 		c.JSON(http.StatusGone, gin.H{"error": "event is no longer active"})
+		return
+	}
+
+	if !h.hostIsActive(c, event) {
 		return
 	}
 
@@ -262,6 +308,10 @@ func (h *Handler) UploadPhoto(c *gin.Context) {
 
 	if event.Status != "active" {
 		c.JSON(http.StatusGone, gin.H{"error": "event is no longer active"})
+		return
+	}
+
+	if !h.hostIsActive(c, event) {
 		return
 	}
 
@@ -863,7 +913,12 @@ func (h *Handler) SuspendBusiness(c *gin.Context) {
 		return
 	}
 
-	if err := h.services.Admin.SuspendBusiness(c.Request.Context(), businessID, req.Suspended); err != nil {
+	err := h.services.Admin.SuspendBusiness(c.Request.Context(), businessID, req.Suspended)
+	if errors.Is(err, pgx.ErrNoRows) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "business not found"})
+		return
+	}
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update business status"})
 		return
 	}

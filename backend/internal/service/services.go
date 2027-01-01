@@ -102,6 +102,20 @@ func (bs *BusinessService) GetByUserID(ctx context.Context, userID string) (*mod
 	return bs.s.repo.Businesses.GetByUserID(ctx, userID)
 }
 
+// IsUserSuspended reports whether the business of this user is suspended.
+func (bs *BusinessService) IsUserSuspended(ctx context.Context, userID string) (bool, error) {
+	return bs.s.repo.Businesses.IsUserSuspended(ctx, userID)
+}
+
+// IsSuspended reports whether this business is suspended.
+func (bs *BusinessService) IsSuspended(ctx context.Context, businessID string) (bool, error) {
+	business, err := bs.s.repo.Businesses.GetByID(ctx, businessID)
+	if err != nil {
+		return false, err
+	}
+	return business.Suspended, nil
+}
+
 func (bs *BusinessService) GetStats(ctx context.Context, businessID string) (*model.DashboardStats, error) {
 	activeEvents, _ := bs.s.repo.Events.CountActive(ctx, businessID)
 	totalPhotos, _ := bs.s.repo.Photos.CountByBusiness(ctx, businessID)

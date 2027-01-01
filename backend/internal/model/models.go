@@ -18,6 +18,7 @@ type Business struct {
 	UserID    string    `json:"user_id"`
 	Name      string    `json:"name"`
 	Slug      string    `json:"slug"`
+	Suspended bool      `json:"suspended"`
 	CreatedAt time.Time `json:"created_at"`
 }
 

@@ -155,10 +155,10 @@ func (r *UserRepo) GetByID(ctx context.Context, id string) (*model.User, error) 
 type BusinessRepo struct{ db *DB }
 
 func (r *BusinessRepo) Create(ctx context.Context, userID, name, slug string) (*model.Business, error) {
-	query := `INSERT INTO businesses (user_id, name, slug) VALUES ($1, $2, $3) RETURNING id, user_id, name, slug, created_at`
+	query := `INSERT INTO businesses (user_id, name, slug) VALUES ($1, $2, $3) RETURNING id, user_id, name, slug, suspended, created_at`
 	var biz model.Business
 	err := r.db.pool.QueryRow(ctx, query, userID, name, slug).Scan(
-		&biz.ID, &biz.UserID, &biz.Name, &biz.Slug, &biz.CreatedAt,
+		&biz.ID, &biz.UserID, &biz.Name, &biz.Slug, &biz.Suspended, &biz.CreatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("creating business: %w", err)
@@ -167,10 +167,10 @@ func (r *BusinessRepo) Create(ctx context.Context, userID, name, slug string) (*
 }
 
 func (r *BusinessRepo) GetByID(ctx context.Context, id string) (*model.Business, error) {
-	query := `SELECT id, user_id, name, slug, created_at FROM businesses WHERE id = $1`
+	query := `SELECT id, user_id, name, slug, suspended, created_at FROM businesses WHERE id = $1`
 	var biz model.Business
 	err := r.db.pool.QueryRow(ctx, query, id).Scan(
-		&biz.ID, &biz.UserID, &biz.Name, &biz.Slug, &biz.CreatedAt,
+		&biz.ID, &biz.UserID, &biz.Name, &biz.Slug, &biz.Suspended, &biz.CreatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("fetching business: %w", err)
@@ -179,10 +179,10 @@ func (r *BusinessRepo) GetByID(ctx context.Context, id string) (*model.Business,
 }
 
 func (r *BusinessRepo) GetByUserID(ctx context.Context, userID string) (*model.Business, error) {
-	query := `SELECT id, user_id, name, slug, created_at FROM businesses WHERE user_id = $1`
+	query := `SELECT id, user_id, name, slug, suspended, created_at FROM businesses WHERE user_id = $1`
 	var biz model.Business
 	err := r.db.pool.QueryRow(ctx, query, userID).Scan(
-		&biz.ID, &biz.UserID, &biz.Name, &biz.Slug, &biz.CreatedAt,
+		&biz.ID, &biz.UserID, &biz.Name, &biz.Slug, &biz.Suspended, &biz.CreatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("fetching business by user id: %w", err)
@@ -191,10 +191,10 @@ func (r *BusinessRepo) GetByUserID(ctx context.Context, userID string) (*model.B
 }
 
 func (r *BusinessRepo) GetBySlug(ctx context.Context, slug string) (*model.Business, error) {
-	query := `SELECT id, user_id, name, slug, created_at FROM businesses WHERE slug = $1`
+	query := `SELECT id, user_id, name, slug, suspended, created_at FROM businesses WHERE slug = $1`
 	var biz model.Business
 	err := r.db.pool.QueryRow(ctx, query, slug).Scan(
-		&biz.ID, &biz.UserID, &biz.Name, &biz.Slug, &biz.CreatedAt,
+		&biz.ID, &biz.UserID, &biz.Name, &biz.Slug, &biz.Suspended, &biz.CreatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("fetching business: %w", err)
@@ -203,7 +203,7 @@ func (r *BusinessRepo) GetBySlug(ctx context.Context, slug string) (*model.Busin
 }
 
 func (r *BusinessRepo) GetAll(ctx context.Context, limit, offset int) ([]model.Business, error) {
-	query := `SELECT id, user_id, name, slug, created_at FROM businesses ORDER BY created_at DESC LIMIT $1 OFFSET $2`
+	query := `SELECT id, user_id, name, slug, suspended, created_at FROM businesses ORDER BY created_at DESC LIMIT $1 OFFSET $2`
 	rows, err := r.db.pool.Query(ctx, query, limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("fetching businesses: %w", err)
@@ -213,7 +213,7 @@ func (r *BusinessRepo) GetAll(ctx context.Context, limit, offset int) ([]model.B
 	businesses := []model.Business{}
 	for rows.Next() {
 		var biz model.Business
-		if err := rows.Scan(&biz.ID, &biz.UserID, &biz.Name, &biz.Slug, &biz.CreatedAt); err != nil {
+		if err := rows.Scan(&biz.ID, &biz.UserID, &biz.Name, &biz.Slug, &biz.Suspended, &biz.CreatedAt); err != nil {
 			return nil, err
 		}
 		businesses = append(businesses, biz)
@@ -227,13 +227,20 @@ func (r *BusinessRepo) Count(ctx context.Context) (int, error) {
 	return count, err
 }
 
+// SetSuspended returns pgx.ErrNoRows when the business does not exist.
 func (r *BusinessRepo) SetSuspended(ctx context.Context, id string, suspended bool) error {
-	status := "active"
-	if suspended {
-		status = "suspended"
+	tag, err := r.db.pool.Exec(ctx, `UPDATE businesses SET suspended = $1 WHERE id = $2`, suspended, id)
+	if err == nil && tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
 	}
-	_, err := r.db.pool.Exec(ctx, `UPDATE subscriptions SET status = $1 WHERE business_id = $2`, status, id)
 	return err
+}
+
+// IsUserSuspended reports whether the business of this user is suspended. A user without a business is not.
+func (r *BusinessRepo) IsUserSuspended(ctx context.Context, userID string) (bool, error) {
+	var suspended bool
+	err := r.db.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM businesses WHERE user_id = $1 AND suspended)`, userID).Scan(&suspended)
+	return suspended, err
 }
 
 // PlanRepo operations

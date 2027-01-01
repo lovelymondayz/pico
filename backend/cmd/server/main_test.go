@@ -4,12 +4,17 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/jpeg"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/textproto"
 	"os"
 	"testing"
 
 	"pico/internal/config"
+	"pico/internal/model"
 	"pico/internal/repository"
 	"pico/internal/service"
 	"pico/internal/storage"
@@ -111,5 +116,120 @@ func TestLoginIsLimitedPerAddress(t *testing.T) {
 	}
 	if code := login("172.18.0.5", "203.0.113.10"); code != 401 {
 		t.Errorf("another visitor: got %d, want 401", code)
+	}
+}
+
+// host is a registered business with one open event.
+type host struct{ user, business, token, event, slug string }
+
+func (a *app) host(t *testing.T, name string) host {
+	t.Helper()
+	email := name + "@example.com"
+	code, res := a.call("POST", "/api/v1/auth/register", "", gin.H{"email": email, "password": "secret-1", "name": name, "business_name": name})
+	if code != 201 {
+		t.Fatalf("register: %d %v", code, res)
+	}
+	h := host{user: res["user"].(map[string]any)["id"].(string), business: res["business"].(map[string]any)["id"].(string), token: res["token"].(string)}
+	code, res = a.call("POST", "/api/v1/business/events", h.token, gin.H{"name": name, "guest_photo_limit": 2})
+	if code != 201 {
+		t.Fatalf("create event: %d %v", code, res)
+	}
+	event := res["event"].(map[string]any)
+	h.event, h.slug = event["id"].(string), event["slug"].(string)
+	return h
+}
+
+func (a *app) admin(t *testing.T) string {
+	t.Helper()
+	token, err := a.services.Auth.GenerateToken(&model.User{ID: "00000000-0000-0000-0000-000000000001", Role: "admin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
+}
+
+func (a *app) guest(t *testing.T, slug string) string {
+	t.Helper()
+	code, res := a.call("POST", "/api/v1/e/"+slug+"/guest", "", gin.H{"name": "Guest"})
+	if code != 200 {
+		t.Fatalf("guest: %d %v", code, res)
+	}
+	return res["token"].(string)
+}
+
+func (a *app) upload(slug, guest string) (int, map[string]any) {
+	return a.uploadFile(slug, guest, jpegFile())
+}
+
+func (a *app) uploadFile(slug, guest string, data []byte) (int, map[string]any) {
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	part, _ := form.CreatePart(textproto.MIMEHeader{
+		"Content-Disposition": {`form-data; name="photo"; filename="a.jpg"`},
+		"Content-Type":        {"image/jpeg"},
+	})
+	_, _ = part.Write(data)
+	_ = form.Close()
+	req := httptest.NewRequest("POST", "/api/v1/e/"+slug+"/upload", &body)
+	req.Header.Set("Content-Type", form.FormDataContentType())
+	req.Header.Set("X-Guest-Token", guest)
+	return a.send(req)
+}
+
+func jpegFile() []byte {
+	var buf bytes.Buffer
+	_ = jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 20, 20)), nil)
+	return buf.Bytes()
+}
+
+func TestSuspendedBusinessIsBlockedAndRestored(t *testing.T) {
+	a := testApp(t)
+	// One business with a subscription, one without.
+	withPlan, without := a.host(t, "aa"), a.host(t, "bb")
+	a.exec(t, "DELETE FROM subscriptions WHERE business_id = $1", without.business)
+	other := a.host(t, "cc")
+	admin := a.admin(t)
+
+	for _, h := range []struct {
+		host
+		email string
+	}{{withPlan, "aa@example.com"}, {without, "bb@example.com"}} {
+		guest := a.guest(t, h.slug)
+		check := func(state string, want map[string]int) {
+			t.Helper()
+			got := map[string]int{}
+			got["login"], _ = a.call("POST", "/api/v1/auth/login", "", gin.H{"email": h.email, "password": "secret-1"})
+			got["wrong password"], _ = a.call("POST", "/api/v1/auth/login", "", gin.H{"email": h.email, "password": "nope"})
+			got["old token"], _ = a.call("GET", "/api/v1/business/events", h.token, nil)
+			got["join"], _ = a.call("POST", "/api/v1/e/"+h.slug+"/guest", "", gin.H{"name": "x"})
+			got["upload"], _ = a.upload(h.slug, guest)
+			got["gallery"], _ = a.call("GET", "/api/v1/e/"+h.slug+"/photos", "", nil)
+			for action, code := range want {
+				if got[action] != code {
+					t.Errorf("%s, %s, %s: got %d, want %d", h.email, state, action, got[action], code)
+				}
+			}
+		}
+		suspend := func(on bool) {
+			t.Helper()
+			if code, res := a.call("PUT", "/api/v1/admin/businesses/"+h.business+"/suspend", admin, gin.H{"suspended": on}); code != 200 {
+				t.Fatalf("suspend %v: %d %v", on, code, res)
+			}
+		}
+		active := map[string]int{"login": 200, "wrong password": 401, "old token": 200, "join": 200, "upload": 201, "gallery": 200}
+		check("before", active)
+		suspend(true)
+		check("suspended", map[string]int{"login": 403, "wrong password": 401, "old token": 403, "join": 403, "upload": 403, "gallery": 200})
+		if code, _ := a.call("POST", "/api/v1/business/events", h.token, gin.H{"name": "x"}); code != 403 {
+			t.Errorf("%s creates an event while suspended: got %d, want 403", h.email, code)
+		}
+		suspend(false)
+		check("restored", active)
+	}
+	if code, _ := a.call("GET", "/api/v1/business/events", other.token, nil); code != 200 {
+		t.Errorf("another business: got %d, want 200", code)
+	}
+	if code, _ := a.call("PUT", "/api/v1/admin/businesses/"+other.user+"/suspend", admin, gin.H{"suspended": true}); code != 404 {
+		t.Errorf("unknown business: got %d, want 404", code)
 	}
 }

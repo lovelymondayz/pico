@@ -109,7 +109,7 @@ func newRouter(cfg *config.Config, services *service.Services) *gin.Engine {
 
 	// Business routes (JWT required)
 	business := router.Group("/api/v1/business")
-	business.Use(middleware.RequireAuth(services.Auth))
+	business.Use(middleware.RequireAuth(services.Auth), h.RequireActiveAccount)
 	{
 		business.GET("/events", h.ListBusinessEvents)
 		business.GET("/events/:id", h.GetEventByID)
